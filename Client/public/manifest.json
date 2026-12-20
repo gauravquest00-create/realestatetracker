@@ -1,0 +1,25 @@
+{
+  "name": "Real Estate Tracker — Personal Real Estate CRM",
+  "short_name": "RE Tracker",
+  "description": "Personal Real Estate CRM, Client Lifecycle & Weekly Performance Management System",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0F1D3A",
+  "theme_color": "#0F1D3A",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

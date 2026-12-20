@@ -1,0 +1,13 @@
+export const PROSPECT_SOURCES = ['Website', 'Reference', 'Ads', 'Walk-in', 'Broker Network', 'Cold Call', 'Portal', 'Import', 'Other'];
+export const PROSPECT_STATUSES = ['New', 'Contacted', 'Interested', 'Not Interested', 'No Response', 'Converted'];
+export const TEMPERATURES = ['Hot', 'Warm', 'Cold'];
+export const LEAD_STATUSES = ['Active', 'Follow-up', 'Meeting Scheduled', 'Site Visit', 'Negotiation', 'Won', 'Lost'];
+export const FOLLOWUP_TYPES = ['Call', 'WhatsApp', 'Meeting', 'Site Visit', 'Email', 'Message'];
+export const FOLLOWUP_STATUSES = ['Pending', 'Confirmed', 'Scheduled', 'Completed', 'Rescheduled', 'Overdue', 'Cancelled'];
+export const MEETING_TYPES = ['In-Person', 'Phone Call', 'Video Call', 'Office Visit', 'Developer Office'];
+export const MEETING_STATUSES = ['Scheduled', 'Confirmed', 'Completed', 'Rescheduled', 'Cancelled'];
+export const SITE_VISIT_STATUSES = ['Planned', 'Pending', 'Confirmed', 'Completed', 'Rescheduled', 'Cancelled'];
+export const DEAL_STATUSES = ['Negotiation', 'In Progress', 'Booked', 'Won', 'Lost'];
+export const PAYMENT_STATUSES = ['Pending', 'Token Received', 'Partial', 'Received'];
+export const PROPERTY_TYPES = ['Plot', 'Builder Floor', '2 BHK Apartment', '3 BHK Apartment', 'Villa', 'Commercial', 'SCO Plot'];
+export const BUYING_PURPOSES = ['End Use', 'Investment', 'Both', 'Not Specified'];

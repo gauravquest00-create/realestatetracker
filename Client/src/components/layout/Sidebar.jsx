@@ -1,0 +1,88 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  LayoutDashboard, Users, UserCheck, Calendar, PhoneCall, Briefcase,
+  MapPin, Handshake, ClipboardCheck, TrendingUp, History, Building2,
+  ArrowLeftRight, Settings, ChevronLeft, ChevronRight, LogOut,
+} from 'lucide-react';
+import { NAV_ITEMS } from '../../constants/navigation';
+import { useAuth } from '../../contexts/AuthContext';
+import { getInitials } from '../../utils/formatters';
+import './Sidebar.css';
+
+const ICON_MAP = {
+  LayoutDashboard, Users, UserCheck, Calendar, PhoneCall, Briefcase,
+  MapPin, Handshake, ClipboardCheck, TrendingUp, History, Building2,
+  ArrowLeftRight, Settings,
+};
+
+export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile, badges = {} }) {
+  const pathname = usePathname();
+  const { user, logout } = useAuth();
+
+  return (
+    <>
+      {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
+      <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+        <div className="sidebar-header">
+          <Link href="/dashboard" className="sidebar-brand" onClick={onCloseMobile}>
+            <img src="/logo/logo.svg" alt="Real Estate Tracker" />
+            {!collapsed && (
+              <div className="sidebar-brand-text">
+                <h2>Real Estate Tracker</h2>
+                <span>Plan • Track • Grow</span>
+              </div>
+            )}
+          </Link>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={onToggleCollapse}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = ICON_MAP[item.icon] || LayoutDashboard;
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const badgeCount = item.badgeKey ? badges[item.badgeKey] || 0 : 0;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`sidebar-link ${active ? 'active' : ''}`}
+                title={collapsed ? item.label : undefined}
+                onClick={onCloseMobile}
+              >
+                <Icon size={18} />
+                {!collapsed && <span>{item.label}</span>}
+                {!collapsed && badgeCount > 0 && <span className="sidebar-badge">{badgeCount}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-user">
+            <div className="sidebar-avatar">{getInitials(user?.name || 'GK')}</div>
+            {!collapsed && (
+              <div className="sidebar-user-meta">
+                <strong>{user?.name || 'Consultant'}</strong>
+                <small>{user?.roleTitle || 'Real Estate Consultant'}</small>
+              </div>
+            )}
+          </div>
+          <button type="button" className="sidebar-logout-btn" onClick={logout} title="Sign Out">
+            <LogOut size={16} />
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}

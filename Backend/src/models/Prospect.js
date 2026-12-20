@@ -1,0 +1,65 @@
+import mongoose from 'mongoose';
+
+const prospectSchema = new mongoose.Schema(
+  {
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    prospectId: { type: String, required: true, trim: true, index: true },
+    name: { type: String, required: true, trim: true, index: true },
+    phone: { type: String, required: true, trim: true, index: true },
+    normalizedPhone: { type: String, required: true, trim: true, index: true },
+    email: { type: String, trim: true, lowercase: true, default: '' },
+    source: {
+      type: String,
+      enum: ['Website', 'Reference', 'Ads', 'Walk-in', 'Broker Network', 'Cold Call', 'Portal', 'Import', 'Other'],
+      default: 'Website',
+      index: true,
+    },
+    location: { type: String, trim: true, default: '' },
+    propertyType: { type: String, trim: true, default: 'Plot' },
+    budget: { type: String, trim: true, default: '' },
+    budgetValue: { type: Number, default: 0 },
+    preferredLocation: { type: String, trim: true, default: '' },
+    sizeRequirement: { type: String, trim: true, default: '' },
+    buyingPurpose: {
+      type: String,
+      enum: ['End Use', 'Investment', 'Both', 'Not Specified'],
+      default: 'Not Specified',
+    },
+    purchaseTimeline: { type: String, trim: true, default: '' },
+    temperature: { type: String, enum: ['Hot', 'Warm', 'Cold'], default: 'Warm', index: true },
+    status: {
+      type: String,
+      enum: ['New', 'Contacted', 'Interested', 'Not Interested', 'No Response', 'Converted'],
+      default: 'New',
+      index: true,
+    },
+    notes: { type: String, trim: true, default: '' },
+    projectName: { type: String, trim: true, default: '' },
+    projectRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', default: null },
+    convertedLead: { type: mongoose.Schema.Types.ObjectId, ref: 'Lead', default: null },
+    convertedLeadId: { type: String, default: null },
+    convertedAt: { type: Date, default: null },
+    createdDateKey: { type: String, index: true },
+    createdWeekday: { type: String, default: '' },
+    avatar: {
+      url: { type: String, default: '' },
+      publicId: { type: String, default: '' },
+    },
+    documents: [
+      {
+        name: String,
+        url: String,
+        publicId: String,
+        fileType: String,
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
+  },
+  { timestamps: true }
+);
+
+prospectSchema.index({ owner: 1, prospectId: 1 }, { unique: true });
+prospectSchema.index({ owner: 1, normalizedPhone: 1 });
+prospectSchema.index({ owner: 1, createdDateKey: 1, status: 1 });
+
+export default mongoose.model('Prospect', prospectSchema);

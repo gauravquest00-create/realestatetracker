@@ -1,0 +1,49 @@
+.funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.funnel-stage {
+  padding: 12px 10px;
+  color: #ffffff;
+  text-align: center;
+  border-radius: 8px;
+  position: relative;
+  clip-path: polygon(0 0, 90% 0, 100% 50%, 90% 100%, 0 100%, 8% 50%);
+}
+
+.funnel-stage:first-child {
+  clip-path: polygon(0 0, 90% 0, 100% 50%, 90% 100%, 0 100%);
+}
+
+.funnel-stage strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.funnel-stage span {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.94;
+  margin-top: 2px;
+}
+
+.stage-prospects { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+.stage-leads { background: linear-gradient(135deg, #7c3aed, #a855f7); }
+.stage-meetings { background: linear-gradient(135deg, #16a34a, #22c55e); }
+.stage-visits { background: linear-gradient(135deg, #d97706, #f59e0b); }
+.stage-deals { background: linear-gradient(135deg, #059669, #10b981); }
+
+@media (max-width: 640px) {
+  .funnel-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .funnel-stage,
+  .funnel-stage:first-child {
+    clip-path: none;
+  }
+}

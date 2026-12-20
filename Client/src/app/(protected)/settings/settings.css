@@ -1,0 +1,57 @@
+.settings-shell {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 460px;
+}
+
+.settings-nav {
+  border-right: 1px solid var(--border-light);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.settings-nav-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.settings-nav-btn.active {
+  background: var(--blue-50);
+  color: var(--blue-600);
+}
+
+.settings-panel {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.days-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.day-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .settings-shell { grid-template-columns: 1fr; }
+  .settings-nav { border-right: 0; border-bottom: 1px solid var(--border-light); flex-direction: row; overflow-x: auto; }
+}

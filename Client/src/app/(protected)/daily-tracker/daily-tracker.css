@@ -1,0 +1,346 @@
+.dt-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dt-tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+}
+
+.dt-tile strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--blue-600);
+}
+
+.dt-tile span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.dt-strength-card {
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+.dt-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dt-progress-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dt-progress-track {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.dt-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--blue-600);
+}
+
+.dt-progress-fill.green { background: var(--green-600); }
+.dt-progress-fill.purple { background: var(--purple-600); }
+
+/* Daily Report Builder */
+.dt-report-builder {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dt-builder-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.dt-builder-header h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.dt-builder-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.dt-builder-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dt-count-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.dt-count-pill.matched {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--green-600);
+  border: 1px solid rgba(22, 163, 74, 0.25);
+}
+
+.dt-count-pill.mismatch {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--red-600);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+}
+
+.dt-top-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.dt-input-error {
+  border-color: var(--red-600) !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+}
+
+.dt-mismatch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  flex-wrap: wrap;
+}
+
+.dt-mismatch-banner.error {
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: #991b1b;
+}
+
+.dt-mismatch-banner.warn {
+  background: rgba(217, 119, 6, 0.1);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  color: #92400e;
+}
+
+.dt-empty-prospects {
+  border: 1.5px dashed var(--border-light);
+  border-radius: 12px;
+  padding: 24px 18px;
+  text-align: center;
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.dt-empty-prospects p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  max-width: 560px;
+}
+
+.dt-prospect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dt-prospect-card {
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dt-prospect-card.is-lead {
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.06);
+}
+
+.dt-prospect-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.dt-prospect-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dt-prospect-index {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--navy-900, #0f1d3a);
+}
+
+.dt-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dt-sync-badge.prospect {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--blue-600);
+}
+
+.dt-sync-badge.lead {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--green-600);
+}
+
+.dt-sync-badge.followup {
+  background: rgba(124, 58, 237, 0.12);
+  color: var(--purple-600);
+}
+
+.dt-sync-badge.pending-lead {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--blue-600);
+  border: 1px dashed rgba(37, 99, 235, 0.4);
+}
+
+.dt-sync-badge.pending-followup {
+  background: rgba(217, 119, 6, 0.12);
+  color: var(--amber-600, #d97706);
+  border: 1px dashed rgba(217, 119, 6, 0.4);
+}
+
+.dt-prospect-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dt-lead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.dt-lead-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dt-lead-toggle small {
+  color: var(--text-secondary);
+}
+
+.dt-lead-temp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.dt-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.dt-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dt-check-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.dt-check-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dt-history-row:hover {
+  background: var(--bg-subtle);
+}
+
+@media (max-width: 1120px) {
+  .dt-prospect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 960px) {
+  .dt-metrics { grid-template-columns: repeat(3, 1fr); }
+  .dt-strength-card,
+  .dt-top-controls,
+  .dt-body { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .dt-prospect-grid { grid-template-columns: 1fr; }
+}

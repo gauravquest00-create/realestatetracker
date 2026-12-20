@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="retGrad" x1="6" y1="8" x2="58" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="retAccent" x1="20" y1="42" x2="48" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0F1D3A"/>
+  <path d="M12 31L32 14L52 31" stroke="url(#retGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 30V48H46V30" stroke="#E2E8F0" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="23" y="37" width="4.5" height="9" rx="1.2" fill="#60A5FA"/>
+  <rect x="30" y="32" width="4.5" height="14" rx="1.2" fill="#38BDF8"/>
+  <rect x="37" y="26" width="4.5" height="20" rx="1.2" fill="url(#retAccent)"/>
+</svg>

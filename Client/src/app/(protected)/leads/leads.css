@@ -1,0 +1,23 @@
+.leads-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px 0;
+  border-bottom: 1px solid var(--border-light);
+  overflow-x: auto;
+}
+
+.leads-tab {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.leads-tab.active {
+  color: var(--blue-600);
+  border-bottom-color: var(--blue-600);
+}

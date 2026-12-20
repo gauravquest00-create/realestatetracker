@@ -1,0 +1,30 @@
+.deals-grid {
+  display: grid;
+  grid-template-columns: 1.65fr 0.75fr;
+  gap: 16px;
+}
+
+.revenue-summary-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.revenue-big {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--green-600);
+}
+
+.revenue-metric-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+@media (max-width: 960px) {
+  .deals-grid { grid-template-columns: 1fr; }
+}

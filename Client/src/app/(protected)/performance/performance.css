@@ -1,0 +1,106 @@
+.perf-wide-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.perf-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.perf-kpi-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.perf-kpi-box small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.perf-kpi-box strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
+.perf-kpi-box span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--green-600);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.perf-top-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 0.75fr;
+  gap: 16px;
+}
+
+.perf-weight-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.perf-weight-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.perf-weight-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.perf-weight-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.perf-weight-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.perf-table-card {
+  padding: 20px;
+}
+
+.perf-analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.perf-analysis-table th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.perf-analysis-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+@media (max-width: 1150px) {
+  .perf-kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .perf-top-grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,16 @@
+export const NAV_ITEMS = [
+  { label: 'Dashboard', href: '/dashboard', icon: 'LayoutDashboard' },
+  { label: 'Prospects', href: '/prospects', icon: 'Users' },
+  { label: 'Leads', href: '/leads', icon: 'UserCheck' },
+  { label: 'Calendar', href: '/calendar', icon: 'Calendar' },
+  { label: 'Follow-ups', href: '/follow-ups', icon: 'PhoneCall', badgeKey: 'overdueFollowUps' },
+  { label: 'Meetings', href: '/meetings', icon: 'Briefcase' },
+  { label: 'Site Visits', href: '/site-visits', icon: 'MapPin' },
+  { label: 'Deals', href: '/deals', icon: 'Handshake' },
+  { label: 'Daily Tracker', href: '/daily-tracker', icon: 'ClipboardCheck' },
+  { label: 'Performance', href: '/performance', icon: 'TrendingUp' },
+  { label: 'Activities', href: '/activities', icon: 'History' },
+  { label: 'Projects', href: '/projects', icon: 'Building2' },
+  { label: 'Import / Export', href: '/import-export', icon: 'ArrowLeftRight' },
+  { label: 'Settings', href: '/settings', icon: 'Settings' },
+];

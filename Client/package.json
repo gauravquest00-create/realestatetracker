@@ -1,0 +1,25 @@
+{
+  "name": "real-estate-tracker-client",
+  "version": "1.0.0",
+  "description": "Real Estate Tracker - Next.js Web, Mobile PWA & Windows Desktop Client",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint",
+    "electron:dev": "electron electron/main.cjs",
+    "electron:build": "next build && electron-builder --win --config electron/builder-config.json"
+  },
+  "dependencies": {
+    "lucide-react": "^0.441.0",
+    "next": "^14.2.15",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "electron": "^32.1.0",
+    "electron-builder": "^25.0.5"
+  }
+}
