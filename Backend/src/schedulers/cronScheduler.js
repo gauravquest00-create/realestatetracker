@@ -29,8 +29,8 @@ export function startCronScheduler() {
   // Sunday Weekly Aggregation at 09:00 PM IST
   scheduledTasks.push(cron.schedule('0 21 * * 0', runSundaySummaryJob, opts));
 
-  // Monday Weekly Audit & Immutable Snapshot at 08:00 AM IST
-  scheduledTasks.push(cron.schedule('0 8 * * 1', runMondayWeeklyAuditJob, opts));
+  // Monday Weekly Report Auto-Publish at 11:00 PM IST (only if not manually published)
+  scheduledTasks.push(cron.schedule('0 23 * * 1', runMondayWeeklyAuditJob, opts));
 
   logger.info(`Cron scheduler started with ${scheduledTasks.length} jobs in Asia/Kolkata timezone`);
 }

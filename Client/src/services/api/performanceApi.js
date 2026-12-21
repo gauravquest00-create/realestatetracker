@@ -13,5 +13,8 @@ export const performanceApi = {
   },
   getDayRecap: (date) => apiClient.get(`/performance/day${date ? `?date=${encodeURIComponent(date)}` : ''}`),
   getWeekDetail: (weekKey) => apiClient.get(`/performance/week/${encodeURIComponent(weekKey)}`),
+  publishWeek: (weekKey, publishNote = '') =>
+    apiClient.post(`/performance/week/${encodeURIComponent(weekKey)}/publish`, { publishNote }),
+  publishCurrentWeek: (payload = {}) => apiClient.post('/performance/publish', payload),
   triggerWeeklyAudit: () => apiClient.post('/performance/audit-now'),
 };

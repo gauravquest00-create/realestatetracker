@@ -9,15 +9,37 @@ import DailyReport from '../models/DailyReport.js';
 import WeeklyPerformance from '../models/WeeklyPerformance.js';
 import { getIstDayBounds, getIstParts, getOperatingWeekWindow } from '../utils/dateTime.js';
 import { getOrCreateSettings } from './settingsService.js';
+import { recordActivity } from '../helpers/historyHelper.js';
+import { dispatchNotification } from '../integrations/notifications/notificationDispatcher.js';
 
 const clamp = (val, min = 0, max = 100) => Math.max(min, Math.min(max, Math.round(val)));
 
-export async function computeWeeklyPerformance(ownerId, refDate = new Date(), { previousCycle = false, finalize = false } = {}) {
+function getAutoPublishDeadline(reviewMondayKey) {
+  return new Date(`${reviewMondayKey}T23:00:00.000+05:30`);
+}
+
+function isAutoPublishDue(reviewMondayKey, now = new Date()) {
+  const deadline = getAutoPublishDeadline(reviewMondayKey);
+  return now.getTime() >= deadline.getTime();
+}
+
+function isLockedSnapshot(snapshot) {
+  return Boolean(
+    snapshot &&
+      (snapshot.immutableSnapshot || snapshot.status === 'Published' || snapshot.status === 'Finalized')
+  );
+}
+
+export async function computeWeeklyPerformance(
+  ownerId,
+  refDate = new Date(),
+  { previousCycle = false, finalize = false, publishMode = null, publishNote = null } = {}
+) {
   const settings = await getOrCreateSettings(ownerId);
   const window = getOperatingWeekWindow(refDate, previousCycle);
 
   const existingSnapshot = await WeeklyPerformance.findOne({ owner: ownerId, weekKey: window.weekKey });
-  if (existingSnapshot && existingSnapshot.immutableSnapshot) {
+  if (isLockedSnapshot(existingSnapshot)) {
     return existingSnapshot;
   }
 
@@ -109,6 +131,25 @@ export async function computeWeeklyPerformance(ownerId, refDate = new Date(), { 
       (weightSum || 100)
   );
 
+  const now = new Date();
+  const todayKey = getIstParts(now).dateKey;
+  const autoPublishAt = getAutoPublishDeadline(window.reviewMondayKey);
+  const isCompletedWaitingPublish = todayKey >= window.reviewMondayKey || todayKey > window.weekEndKey;
+
+  let status = 'In Progress';
+  let immutableSnapshot = false;
+  let publishedAt = null;
+  let resolvedPublishMode = null;
+
+  if (finalize) {
+    status = 'Published';
+    immutableSnapshot = true;
+    publishedAt = now;
+    resolvedPublishMode = publishMode || 'auto';
+  } else if (isCompletedWaitingPublish) {
+    status = 'Pending Publish';
+  }
+
   const data = {
     owner: ownerId,
     weekKey: window.weekKey,
@@ -144,8 +185,12 @@ export async function computeWeeklyPerformance(ownerId, refDate = new Date(), { 
       reportingDiscipline: reportingScore,
       overallScore,
     },
-    immutableSnapshot: Boolean(finalize),
-    status: finalize ? 'Finalized' : 'In Progress',
+    immutableSnapshot,
+    status,
+    publishedAt,
+    publishMode: resolvedPublishMode,
+    publishNote: publishNote !== null ? String(publishNote).trim() : existingSnapshot?.publishNote || '',
+    autoPublishAt,
   };
 
   return WeeklyPerformance.findOneAndUpdate(
@@ -153,6 +198,63 @@ export async function computeWeeklyPerformance(ownerId, refDate = new Date(), { 
     { $set: data },
     { new: true, upsert: true }
   );
+}
+
+/**
+ * Smart Monday-aware weekly report publisher.
+ * - On Monday (e.g., 21 Dec 2026), automatically resolves to the completed Tue-Sun week (15 Dec - 20 Dec).
+ * - If already published, returns the existing immutable snapshot without overwriting.
+ * - Manual publish sets publishMode: 'manual'. Cron/overdue catch-up sets publishMode: 'auto'.
+ */
+export async function publishWeeklyReport(
+  ownerId,
+  { weekKey = '', weekDate = '', publishMode = 'manual', publishNote = '' } = {}
+) {
+  let refDate = new Date();
+  if (weekKey && /^(\d{4}-\d{2}-\d{2})_to_(\d{4}-\d{2}-\d{2})$/.test(weekKey)) {
+    const startPart = weekKey.split('_to_')[0];
+    refDate = new Date(`${startPart}T12:00:00+05:30`);
+  } else if (weekDate && /^\d{4}-\d{2}-\d{2}$/.test(weekDate)) {
+    refDate = new Date(`${weekDate}T12:00:00+05:30`);
+  }
+
+  const window = getOperatingWeekWindow(refDate, false);
+  const existing = await WeeklyPerformance.findOne({ owner: ownerId, weekKey: window.weekKey });
+
+  if (isLockedSnapshot(existing)) {
+    return { report: existing, alreadyPublished: true };
+  }
+
+  const snapshot = await computeWeeklyPerformance(ownerId, refDate, {
+    previousCycle: false,
+    finalize: true,
+    publishMode,
+    publishNote,
+  });
+
+  const modeLabel = publishMode === 'manual' ? 'Manually Published' : 'Auto-Published (Monday 11:00 PM IST)';
+
+  await recordActivity({
+    owner: ownerId,
+    entityId: snapshot.weekKey,
+    entityRef: snapshot._id,
+    entityType: 'System',
+    eventType: 'WEEKLY_REPORT_PUBLISHED',
+    title: `Weekly Report ${modeLabel} (${snapshot.weekStartKey} – ${snapshot.weekEndKey})`,
+    description: `Prospects: ${snapshot.totals.prospects}/${snapshot.targets.weeklyMin} (${snapshot.targets.weeklyMinAchieved ? 'Achieved' : 'Missed'}). Overall Score: ${snapshot.scores.overallScore}%.`,
+    actionSource: publishMode === 'manual' ? 'user' : 'cron',
+  });
+
+  await dispatchNotification(ownerId, {
+    title: publishMode === 'manual' ? 'Weekly Report Published' : 'Weekly Report Auto-Published (11 PM)',
+    message: `${snapshot.weekStartKey} to ${snapshot.weekEndKey} (Review Mon: ${snapshot.reviewMondayKey}) saved. Prospects: ${snapshot.totals.prospects}/${snapshot.targets.weeklyMin}, Score: ${snapshot.scores.overallScore}%.`,
+    category: 'weekly-review',
+    severity: snapshot.targets.weeklyMinAchieved ? 'success' : 'warning',
+    link: `/performance/${snapshot.weekKey}`,
+    dedupeKey: `weekly_publish_${snapshot.weekKey}`,
+  });
+
+  return { report: snapshot, alreadyPublished: false };
 }
 
 export async function getDayRecap(ownerId, dateKeyInput) {
@@ -258,6 +360,9 @@ export async function getPerformanceAnalytics(ownerId, options = {}) {
   const now = new Date();
   const todayParts = getIstParts(now);
 
+  // Ensure any overdue unpublished Monday 11 PM cycle is caught up automatically
+  await syncWeeklyReportsOnLogin(ownerId);
+
   let selectedWeek;
   let comparisonWeek;
 
@@ -317,38 +422,67 @@ export async function syncWeeklyReportsOnLogin(ownerId) {
   const now = new Date();
   const todayParts = getIstParts(now);
 
-  // On Monday (Review Day), finalize the just-completed Tue-Sun operating week (e.g. 15 Dec - 20 Dec on Mon 21 Dec).
-  // On Tue-Sun, ensure the previous Tue-Sun week is finalized & stored, and keep the current active Tue-Sun week updated.
-  if (todayParts.shortWeekday === 'Mon') {
-    const finalizedWeek = await computeWeeklyPerformance(ownerId, now, { previousCycle: false, finalize: true });
-    await computeWeeklyPerformance(ownerId, now, { previousCycle: true, finalize: true });
-    return { finalizedWeek };
+  // Active review window:
+  // - On Monday 21 Dec -> 15 Dec (Tue) to 20 Dec (Sun), reviewMondayKey = 2026-12-21
+  // - On Tue-Sun -> current ongoing Tue-Sun week
+  const currentWindow = getOperatingWeekWindow(now, false);
+  const previousWindow = getOperatingWeekWindow(now, true);
+
+  // Always auto-publish the previous cycle if its Monday 11:00 PM IST deadline has passed
+  if (isAutoPublishDue(previousWindow.reviewMondayKey, now)) {
+    const prevExisting = await WeeklyPerformance.findOne({ owner: ownerId, weekKey: previousWindow.weekKey }).lean();
+    if (!isLockedSnapshot(prevExisting)) {
+      await publishWeeklyReport(ownerId, { weekKey: previousWindow.weekKey, publishMode: 'auto' });
+    }
   }
 
-  const previousFinalized = await computeWeeklyPerformance(ownerId, now, { previousCycle: true, finalize: true });
+  // On Monday (Review Day):
+  // - Before 11:00 PM IST: keep as 'Pending Publish' so user can review & manually publish!
+  // - At or after 11:00 PM IST: auto-publish if still not manually published!
+  if (todayParts.shortWeekday === 'Mon') {
+    if (isAutoPublishDue(currentWindow.reviewMondayKey, now)) {
+      const { report } = await publishWeeklyReport(ownerId, {
+        weekKey: currentWindow.weekKey,
+        publishMode: 'auto',
+      });
+      return { finalizedWeek: report };
+    }
+    const pendingWeek = await computeWeeklyPerformance(ownerId, now, { previousCycle: false, finalize: false });
+    return { pendingWeek };
+  }
+
   const activeWeek = await computeWeeklyPerformance(ownerId, now, { previousCycle: false, finalize: false });
-  return { previousFinalized, activeWeek };
+  return { activeWeek };
 }
 
 export async function getWeeklyReportDetail(ownerId, weekKey) {
   const settings = await getOrCreateSettings(ownerId);
   let report = await WeeklyPerformance.findOne({ owner: ownerId, weekKey }).lean();
 
-  if (!report) {
-    const match = String(weekKey || '').match(/^(\d{4}-\d{2}-\d{2})_to_(\d{4}-\d{2}-\d{2})$/);
-    if (!match) {
+  const match = String(weekKey || '').match(/^(\d{4}-\d{2}-\d{2})_to_(\d{4}-\d{2}-\d{2})$/);
+  if (!match) {
+    if (!report) {
       const err = new Error('Invalid weekly report key format.');
       err.statusCode = 400;
       throw err;
     }
+  } else {
     const startRef = new Date(`${match[1]}T12:00:00+05:30`);
-    const todayKey = getIstParts(new Date()).dateKey;
-    const isPastWeek = match[2] < todayKey;
-    const computed = await computeWeeklyPerformance(ownerId, startRef, {
-      previousCycle: false,
-      finalize: isPastWeek,
-    });
-    report = typeof computed.toObject === 'function' ? computed.toObject() : computed;
+    const window = getOperatingWeekWindow(startRef, false);
+    const due = isAutoPublishDue(window.reviewMondayKey, new Date());
+
+    if (!report || !isLockedSnapshot(report)) {
+      if (due) {
+        const result = await publishWeeklyReport(ownerId, { weekKey: window.weekKey, publishMode: 'auto' });
+        report = typeof result.report.toObject === 'function' ? result.report.toObject() : result.report;
+      } else {
+        const computed = await computeWeeklyPerformance(ownerId, startRef, {
+          previousCycle: false,
+          finalize: false,
+        });
+        report = typeof computed.toObject === 'function' ? computed.toObject() : computed;
+      }
+    }
   }
 
   const defaultDayKey = report.dailyBreakdown?.[0]?.dateKey || report.weekStartKey;

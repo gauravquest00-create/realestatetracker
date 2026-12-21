@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock, Send } from 'lucide-react';
 import { performanceApi } from '../../../../services/api/performanceApi';
 import { useToast } from '../../../../contexts/ToastContext';
 import DonutScore from '../../../../components/charts/DonutScore';
 import StatusBadge from '../../../../components/common/StatusBadge';
 import ActivityTimeline from '../../../../components/timeline/ActivityTimeline';
 import LoadingSkeleton from '../../../../components/common/LoadingSkeleton';
-import { formatInrCompact, formatIstTime } from '../../../../utils/formatters';
+import { formatInrCompact, formatIstDateTime, formatIstTime } from '../../../../utils/formatters';
 import '../performance.css';
 import './week-detail.css';
 
@@ -23,6 +23,8 @@ export default function WeeklyReportDetailPage() {
   const [dayRecap, setDayRecap] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadingDay, setLoadingDay] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishNote, setPublishNote] = useState('');
   const dayPanelRef = useRef(null);
 
   useEffect(() => {
@@ -61,6 +63,20 @@ export default function WeeklyReportDetailPage() {
     [showToast]
   );
 
+  const handlePublish = async () => {
+    if (!report) return;
+    setPublishing(true);
+    try {
+      const res = await performanceApi.publishWeek(report.weekKey, publishNote);
+      setReport(res.data.report);
+      showToast(res.message || 'Weekly report published!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   if (loading) return <div className="card" style={{ padding: 20 }}><LoadingSkeleton rows={6} /></div>;
   if (!report) return <div className="card" style={{ padding: 20 }}>Weekly report not found.</div>;
 
@@ -96,13 +112,58 @@ export default function WeeklyReportDetailPage() {
             <StatusBadge value={report.targets?.weeklyMinAchieved ? 'Completed' : 'Pending'} />
           </div>
           <p className="week-hero-sub">
-            Operating Cycle: <strong>Tue ({report.weekStartKey}) – Sun ({report.weekEndKey})</strong> • Generated for Review Monday: <strong>{report.reviewMondayKey}</strong>
+            Operating Cycle: <strong>Tue ({report.weekStartKey}) – Sun ({report.weekEndKey})</strong> • Review Monday: <strong>{report.reviewMondayKey}</strong>
           </p>
         </div>
         <div className="week-hero-score">
           <DonutScore score={s.overallScore || 0} delta={0} />
         </div>
       </div>
+
+      {/* Publish Control / Status Bar */}
+      {report.status === 'Published' || report.status === 'Finalized' || report.immutableSnapshot ? (
+        <div className="card" style={{ padding: '14px 18px', background: '#f0fdf4', border: '1px solid #bbf7d0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <strong style={{ color: '#15803d', fontSize: 13.5 }}>
+              {report.publishMode === 'manual'
+                ? '✓ Manually Published'
+                : '✓ Auto-Published (Monday 11:00 PM IST)'}
+            </strong>
+            <span style={{ display: 'block', fontSize: 12.5, color: '#166534', marginTop: 2 }}>
+              {report.publishedAt ? `Stored on ${formatIstDateTime(report.publishedAt)}` : 'Immutable weekly report stored in database.'}
+              {report.publishNote ? ` • Note: “${report.publishNote}”` : ''}
+            </span>
+          </div>
+          <StatusBadge value="Published" />
+        </div>
+      ) : (
+        <div className="card" style={{ padding: '14px 18px', background: '#fffbeb', border: '1px solid #fde68a', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <strong style={{ color: '#b45309', fontSize: 13.5 }}>
+                {report.status === 'Pending Publish' ? 'Ready to Publish (Monday Review Day)' : 'Active Week — In Progress'}
+              </strong>
+              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#92400e' }}>
+                If not published manually on Monday <strong>{report.reviewMondayKey}</strong>, the system will automatically publish and store this report at <strong>11:00 PM IST</strong>.
+              </p>
+            </div>
+            <StatusBadge value={report.status} />
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text"
+              className="input"
+              style={{ flex: '1 1 240px', maxWidth: 420, background: '#fff' }}
+              placeholder="Optional Monday review remark (e.g. Strong follow-ups, focus on plots next week)"
+              value={publishNote}
+              onChange={(e) => setPublishNote(e.target.value)}
+            />
+            <button type="button" className="btn btn-primary btn-sm" onClick={handlePublish} disabled={publishing}>
+              <Send size={14} /> {publishing ? 'Publishing...' : 'Publish Weekly Report'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 5-KPI Weekly Summary */}
       <div className="perf-kpi-strip">

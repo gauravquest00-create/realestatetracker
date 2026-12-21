@@ -30,6 +30,10 @@ const CLASS_MAP = {
   negotiation: 'badge-purple',
   'site visit': 'badge-purple',
   booked: 'badge-green',
+  published: 'badge-green',
+  finalized: 'badge-green',
+  'pending publish': 'badge-amber',
+  'review day': 'badge-blue',
 };
 
 export default function StatusBadge({ value }) {

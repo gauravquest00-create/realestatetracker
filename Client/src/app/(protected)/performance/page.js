@@ -378,13 +378,16 @@ export default function PerformancePage() {
                 <strong>Showing Operating Week:</strong> {cw.weekStartKey} (Tue) → {cw.weekEndKey} (Sun)
                 {data?.isMondayReviewDay && viewMode === 'thisWeek' && !weekDate && (
                   <span style={{ marginLeft: 8, color: 'var(--blue-600)', fontWeight: 700 }}>
-                    • Today is Monday Review Day — click “Last Week (Tue–Sun)” to review the completed week!
+                    • Today is Monday Review Day — review & publish this completed week before 11:00 PM IST (auto-publishes at 11 PM).
                   </span>
                 )}
               </div>
-              <Link href={`/performance/${cw.weekKey}`} className="btn btn-primary btn-sm">
-                Open Weekly Report Details →
-              </Link>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <StatusBadge value={cw.status} />
+                <Link href={`/performance/${cw.weekKey}`} className="btn btn-primary btn-sm">
+                  {cw.status === 'Pending Publish' ? 'Review & Publish →' : 'Open Weekly Report Details →'}
+                </Link>
+              </div>
             </div>
           )}
 

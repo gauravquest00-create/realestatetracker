@@ -52,7 +52,15 @@ const weeklyPerformanceSchema = new mongoose.Schema(
       overallScore: { type: Number, default: 0 },
     },
     immutableSnapshot: { type: Boolean, default: false },
-    status: { type: String, enum: ['In Progress', 'Finalized'], default: 'In Progress' },
+    status: {
+      type: String,
+      enum: ['In Progress', 'Pending Publish', 'Published', 'Finalized'],
+      default: 'In Progress',
+    },
+    publishedAt: { type: Date, default: null },
+    publishMode: { type: String, enum: ['manual', 'auto', null], default: null },
+    publishNote: { type: String, default: '' },
+    autoPublishAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
