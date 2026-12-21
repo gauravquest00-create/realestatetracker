@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from '../common/Modal';
-import { SOURCES, TEMPERATURES } from '../../constants/options';
+import { PROSPECT_SOURCES, TEMPERATURES } from '../../constants/options';
 import './ClientRequirementModal.css';
 
 const PROPERTY_TYPES = ['Plot', 'Apartment', 'Villa', 'Builder Floor', 'Commercial', 'SCO', 'Farmhouse', 'Other'];
@@ -136,7 +136,7 @@ export default function ClientRequirementModal({ open, entityType = 'Prospect', 
               <div className="form-field">
                 <label>Source</label>
                 <select className="select" value={form.source || 'Website'} onChange={(e) => setField('source', e.target.value)}>
-                  {SOURCES.map((s) => <option key={s}>{s}</option>)}
+                  {PROSPECT_SOURCES.map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
             )}
