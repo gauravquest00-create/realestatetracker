@@ -1,24 +1,33 @@
 .crm-req-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 0;
 }
 
+/* Flat sections with clean divider — zero nested cards or double padding */
 .crm-req-section {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  padding: 14px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-light);
+  border-radius: 0;
+  padding: 14px 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+}
+
+.crm-req-section:first-child {
+  border-top: none;
+  padding-top: 0;
 }
 
 .crm-req-section h4 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 800;
-  color: var(--navy-900, var(--text-primary));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--blue-600, #2563eb);
 }
 
 .crm-req-grid {
@@ -55,10 +64,34 @@
 }
 
 @media (max-width: 640px) {
-  .crm-req-grid {
-    grid-template-columns: 1fr;
+  .crm-req-section {
+    padding: 12px 0;
+    gap: 8px;
   }
+
+  .crm-req-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .crm-req-grid .form-field label {
+    font-size: 11.5px;
+  }
+
+  .crm-req-grid .input,
+  .crm-req-grid .select {
+    font-size: 13px;
+    padding: 8px 9px;
+  }
+
   .crm-custom-row {
     grid-template-columns: 1fr 1fr auto;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 390px) {
+  .crm-req-grid {
+    grid-template-columns: 1fr;
   }
 }

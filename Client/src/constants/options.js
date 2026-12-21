@@ -1,5 +1,5 @@
 export const PROSPECT_SOURCES = ['Website', 'Reference', 'Ads', 'Walk-in', 'Broker Network', 'Cold Call', 'Portal', 'Import', 'Other'];
-export const PROSPECT_STATUSES = ['New', 'Contacted', 'Interested', 'Not Interested', 'No Response', 'Converted'];
+export const PROSPECT_STATUSES = ['New', 'Contacted', 'Interested', 'Not Interested', 'No Response', 'Converted', 'Lost'];
 export const TEMPERATURES = ['Hot', 'Warm', 'Cold'];
 export const LEAD_STATUSES = ['Active', 'Follow-up', 'Meeting Scheduled', 'Site Visit', 'Negotiation', 'Won', 'Lost'];
 export const FOLLOWUP_TYPES = ['Call', 'WhatsApp', 'Meeting', 'Site Visit', 'Email', 'Message'];

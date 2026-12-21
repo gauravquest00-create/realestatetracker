@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRightCircle, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArrowRightCircle, Eye, LayoutGrid, List, Pencil, Plus, Trash2 } from 'lucide-react';
 import { prospectApi } from '../../../services/api/prospectApi';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useToast } from '../../../contexts/ToastContext';
@@ -13,6 +13,8 @@ import StatusBadge from '../../../components/common/StatusBadge';
 import Modal from '../../../components/common/Modal';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import './prospects.css';
+
+const ACTIVE_PROSPECT_STATUSES = PROSPECT_STATUSES.filter((s) => s !== 'Lost');
 
 const INITIAL_FORM = {
   name: '', phone: '', email: '', source: 'Website', location: '',
@@ -31,6 +33,7 @@ export default function ProspectsPage() {
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [source, setSource] = useState('All');
   const [status, setStatus] = useState('All');
+  const [viewMode, setViewMode] = useState('table');
   const debouncedSearch = useDebounce(search, 300);
 
   const [modalOpen, setModalOpen] = useState(searchParams.get('new') === '1');
@@ -41,7 +44,21 @@ export default function ProspectsPage() {
   const [convertTarget, setConvertTarget] = useState(null);
   const [convertReason, setConvertReason] = useState('Verified budget and purchase timeline');
   const [convertType, setConvertType] = useState('Hot');
+  const [lostTarget, setLostTarget] = useState(null);
+  const [lostReason, setLostReason] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('ret_prospects_view');
+      if (saved === 'table' || saved === 'gallery') setViewMode(saved);
+    } catch {}
+  }, []);
+
+  const changeViewMode = (mode) => {
+    setViewMode(mode);
+    try { window.localStorage.setItem('ret_prospects_view', mode); } catch {}
+  };
 
   const fetchProspects = useCallback(async (page = 1) => {
     setLoading(true);
@@ -85,7 +102,7 @@ export default function ProspectsPage() {
     try {
       if (editing) {
         await prospectApi.update(editing._id, form);
-        showToast('Prospect updated successfully.', 'success');
+        showToast(form.status === 'Lost' ? 'Moved to Lost Clients.' : 'Prospect updated successfully.', 'success');
       } else {
         await prospectApi.create({ ...form, allowDuplicate });
         showToast('Prospect added successfully.', 'success');
@@ -114,6 +131,22 @@ Create anyway?`)) {
       });
       showToast(res.message, 'success');
       setConvertTarget(null);
+      fetchProspects(pagination.page);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleMarkLost = async () => {
+    if (!lostTarget) return;
+    setSaving(true);
+    try {
+      await prospectApi.markLost(lostTarget._id, lostReason);
+      showToast(`${lostTarget.name} moved to Lost Clients.`, 'success');
+      setLostTarget(null);
+      setLostReason('');
       fetchProspects(pagination.page);
     } catch (err) {
       showToast(err.message, 'error');
@@ -159,6 +192,11 @@ Create anyway?`)) {
             </button>
           )}
           {r.status !== 'Converted' && (
+            <button type="button" className="icon-action-btn" onClick={() => { setLostTarget(r); setLostReason(''); }} title="Move to Lost Clients">
+              <Archive size={14} />
+            </button>
+          )}
+          {r.status !== 'Converted' && (
             <button type="button" className="icon-action-btn danger" onClick={() => setDeleteTarget(r)} title="Delete">
               <Trash2 size={14} />
             </button>
@@ -173,11 +211,16 @@ Create anyway?`)) {
       <div className="module-header">
         <div>
           <h1>Prospects</h1>
-          <p>Manage all new prospects, requirements, and qualification conversions.</p>
+          <p>Manage active prospects (Not Interested stays here; Lost moves to Lost Clients).</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={openCreate}>
-          <Plus size={16} /> Add Prospect
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/lost-clients" className="btn btn-secondary">
+            <Archive size={15} /> Lost Clients
+          </Link>
+          <button type="button" className="btn btn-primary" onClick={openCreate}>
+            <Plus size={16} /> Add Prospect
+          </button>
+        </div>
       </div>
 
       <div className="card">
@@ -193,19 +236,81 @@ Create anyway?`)) {
             {PROSPECT_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <select className="select toolbar-select" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="All">All Statuses</option>
-            {PROSPECT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+            <option value="All">All Active Statuses</option>
+            {ACTIVE_PROSPECT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
+          <div className="view-toggle-group" role="group" aria-label="View mode">
+            <button type="button" className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`} onClick={() => changeViewMode('table')}>
+              <List size={14} /> Table
+            </button>
+            <button type="button" className={`view-toggle-btn ${viewMode === 'gallery' ? 'active' : ''}`} onClick={() => changeViewMode('gallery')}>
+              <LayoutGrid size={14} /> Gallery
+            </button>
+          </div>
         </div>
 
-        <DataTable
-          columns={columns}
-          rows={items}
-          loading={loading}
-          emptyTitle="No prospects found"
-          emptyDescription="Add your first real estate prospect or import from CSV/Excel."
-          emptyAction={<button type="button" className="btn btn-primary" onClick={openCreate}>+ Add Prospect</button>}
-        />
+        {viewMode === 'gallery' ? (
+          loading ? (
+            <div style={{ padding: 20, color: 'var(--text-muted)' }}>Loading prospects...</div>
+          ) : items.length === 0 ? (
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
+              <p style={{ margin: '0 0 10px' }}>No prospects found.</p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>+ Add Prospect</button>
+            </div>
+          ) : (
+            <div className="crm-gallery-grid">
+              {items.map((r) => (
+                <div key={r._id} className="crm-gallery-card">
+                  <div className="crm-gallery-top">
+                    <div style={{ minWidth: 0 }}>
+                      <Link href={`/prospects/${r._id}`} className="table-code" style={{ fontSize: 11.5 }}>{r.prospectId}</Link>
+                      <div>
+                        <Link href={`/prospects/${r._id}`} className="crm-gallery-title">{r.name}</Link>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                      <StatusBadge value={r.status} />
+                      <StatusBadge value={r.temperature} />
+                    </div>
+                  </div>
+                  <div className="crm-gallery-meta">
+                    <div><small>Phone</small><span>{r.phone || '—'}</span></div>
+                    <div><small>Source</small><span>{r.source || '—'}</span></div>
+                    <div><small>Location</small><span>{r.preferredLocation || r.location || '—'}</span></div>
+                    <div><small>Requirement</small><span>{r.propertyType}{r.budget ? ` • ${r.budget}` : ''}</span></div>
+                  </div>
+                  <div className="crm-gallery-actions">
+                    <Link href={`/prospects/${r._id}`} className="btn btn-secondary btn-sm">
+                      <Eye size={13} /> Details
+                    </Link>
+                    <div className="table-actions">
+                      <button type="button" className="icon-action-btn" onClick={() => openEdit(r)} title="Edit"><Pencil size={14} /></button>
+                      {r.status !== 'Converted' && (
+                        <button type="button" className="icon-action-btn" onClick={() => setConvertTarget(r)} title="Convert to Lead">
+                          <ArrowRightCircle size={14} />
+                        </button>
+                      )}
+                      {r.status !== 'Converted' && (
+                        <button type="button" className="icon-action-btn" onClick={() => { setLostTarget(r); setLostReason(''); }} title="Move to Lost Clients">
+                          <Archive size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={items}
+            loading={loading}
+            emptyTitle="No prospects found"
+            emptyDescription="Add your first real estate prospect or import from CSV/Excel."
+            emptyAction={<button type="button" className="btn btn-primary" onClick={openCreate}>+ Add Prospect</button>}
+          />
+        )}
 
         <div className="pagination-bar">
           <span>Showing {items.length} of {pagination.total} prospects</span>
@@ -236,7 +341,7 @@ Create anyway?`)) {
         title={editing ? `Edit Prospect ${editing.prospectId}` : 'Add New Prospect'}
         onClose={() => setModalOpen(false)}
       >
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="form-grid-2">
             <div className="form-field">
               <label>Client Name *</label>
@@ -259,42 +364,42 @@ Create anyway?`)) {
             <div className="form-field">
               <label>Property Type</label>
               <select className="select" value={form.propertyType} onChange={(e) => setForm({ ...form, propertyType: e.target.value })}>
-                {PROPERTY_TYPES.map((s) => <option key={s}>{s}</option>)}
+                {PROPERTY_TYPES.map((t) => <option key={t}>{t}</option>)}
               </select>
-            </div>
-            <div className="form-field">
-              <label>Budget Range</label>
-              <input className="input" placeholder="e.g. ₹40–50 Lakh" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} />
-            </div>
-            <div className="form-field">
-              <label>Preferred Location</label>
-              <input className="input" placeholder="e.g. SPR, New Gurugram" value={form.preferredLocation} onChange={(e) => setForm({ ...form, preferredLocation: e.target.value })} />
             </div>
             <div className="form-field">
               <label>Size Requirement</label>
-              <input className="input" placeholder="e.g. 120–150 sq yd" value={form.sizeRequirement} onChange={(e) => setForm({ ...form, sizeRequirement: e.target.value })} />
+              <input className="input" value={form.sizeRequirement} onChange={(e) => setForm({ ...form, sizeRequirement: e.target.value })} placeholder="e.g. 200 sq. yd." />
             </div>
             <div className="form-field">
-              <label>Buying Purpose</label>
-              <select className="select" value={form.buyingPurpose} onChange={(e) => setForm({ ...form, buyingPurpose: e.target.value })}>
-                {BUYING_PURPOSES.map((s) => <option key={s}>{s}</option>)}
-              </select>
+              <label>Preferred Location</label>
+              <input className="input" value={form.preferredLocation} onChange={(e) => setForm({ ...form, preferredLocation: e.target.value })} placeholder="e.g. SPR / Sector 67" />
             </div>
             <div className="form-field">
-              <label>Purchase Timeline</label>
-              <input className="input" placeholder="e.g. Immediate / 3 Months" value={form.purchaseTimeline} onChange={(e) => setForm({ ...form, purchaseTimeline: e.target.value })} />
+              <label>Budget</label>
+              <input className="input" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} placeholder="e.g. ₹65 Lakh" />
             </div>
             <div className="form-field">
               <label>Priority</label>
               <select className="select" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })}>
-                {TEMPERATURES.map((s) => <option key={s}>{s}</option>)}
+                {TEMPERATURES.map((t) => <option key={t}>{t}</option>)}
               </select>
             </div>
             <div className="form-field">
               <label>Status</label>
               <select className="select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                {PROSPECT_STATUSES.filter((s) => s !== 'Converted').map((s) => <option key={s}>{s}</option>)}
+                {PROSPECT_STATUSES.map((s) => <option key={s}>{s}</option>)}
               </select>
+            </div>
+            <div className="form-field">
+              <label>Buying Purpose</label>
+              <select className="select" value={form.buyingPurpose} onChange={(e) => setForm({ ...form, buyingPurpose: e.target.value })}>
+                {BUYING_PURPOSES.map((p) => <option key={p}>{p}</option>)}
+              </select>
+            </div>
+            <div className="form-field">
+              <label>Timeline</label>
+              <input className="input" value={form.purchaseTimeline} onChange={(e) => setForm({ ...form, purchaseTimeline: e.target.value })} placeholder="e.g. 1-3 Months" />
             </div>
           </div>
           <div className="form-field">
@@ -303,28 +408,13 @@ Create anyway?`)) {
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save Prospect'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : editing ? 'Save Changes' : 'Add Prospect'}</button>
           </div>
         </form>
       </Modal>
 
-      <Modal
-        open={Boolean(convertTarget)}
-        title={`Convert ${convertTarget?.prospectId || ''} to Qualified Lead`}
-        onClose={() => setConvertTarget(null)}
-        footer={
-          <>
-            <button type="button" className="btn btn-secondary" onClick={() => setConvertTarget(null)}>Cancel</button>
-            <button type="button" className="btn btn-success" onClick={handleConvert} disabled={saving}>
-              {saving ? 'Converting...' : 'Confirm Conversion'}
-            </button>
-          </>
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
-            This preserves <strong>{convertTarget?.prospectId}</strong> permanently, records exact IST conversion timestamp and weekday, and inherits all previous prospect history into the new Lead timeline.
-          </p>
+      <Modal open={Boolean(convertTarget)} title={`Convert ${convertTarget?.name || ''} to Lead`} onClose={() => setConvertTarget(null)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="form-field">
             <label>Lead Priority</label>
             <select className="select" value={convertType} onChange={(e) => setConvertType(e.target.value)}>
@@ -333,20 +423,39 @@ Create anyway?`)) {
           </div>
           <div className="form-field">
             <label>Qualification Reason</label>
-            <textarea className="textarea" value={convertReason} onChange={(e) => setConvertReason(e.target.value)} />
+            <input className="input" value={convertReason} onChange={(e) => setConvertReason(e.target.value)} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setConvertTarget(null)}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={handleConvert} disabled={saving}>Convert to Lead</button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={Boolean(lostTarget)} title={`Move ${lostTarget?.name || ''} to Lost Clients`} onClose={() => setLostTarget(null)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+            This prospect will move out of active Prospects into <strong>Lost Clients</strong>. You can restore them back to Prospects anytime.
+          </p>
+          <div className="form-field">
+            <label>Reason (optional)</label>
+            <input className="input" value={lostReason} onChange={(e) => setLostReason(e.target.value)} placeholder="e.g. Budget mismatch / Bought elsewhere / Unreachable" />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setLostTarget(null)}>Cancel</button>
+            <button type="button" className="btn btn-danger" onClick={handleMarkLost} disabled={saving}>{saving ? 'Moving...' : 'Move to Lost Clients'}</button>
           </div>
         </div>
       </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        danger
         title="Delete Prospect"
-        message={`Remove prospect ${deleteTarget?.name} (${deleteTarget?.prospectId})? Converted prospects cannot be deleted.`}
+        message={`Permanently delete ${deleteTarget?.name || 'this prospect'}? If you only want to recycle them, use Move to Lost Clients instead.`}
         confirmLabel="Delete"
         loading={saving}
-        onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
       />
     </div>
   );

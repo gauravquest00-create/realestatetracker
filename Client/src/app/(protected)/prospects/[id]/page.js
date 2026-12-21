@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Pencil } from 'lucide-react';
+import { Archive, Pencil, RotateCcw } from 'lucide-react';
 import { prospectApi } from '../../../../services/api/prospectApi';
 import { useToast } from '../../../../contexts/ToastContext';
 import StatusBadge from '../../../../components/common/StatusBadge';
@@ -83,6 +83,28 @@ export default function ProspectDetailPage() {
     }
   };
 
+  const handleMarkLost = async () => {
+    const reason = window.prompt('Reason for marking Lost (optional):', '');
+    if (reason === null) return;
+    try {
+      await prospectApi.markLost(id, reason);
+      showToast('Moved to Lost Clients.', 'success');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleRestore = async () => {
+    try {
+      await prospectApi.restore(id);
+      showToast('Restored back to active Prospects.', 'success');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
   const handleSaveRequirements = async (payload) => {
     await prospectApi.update(id, payload);
     showToast('Prospect & buyer requirements updated.', 'success');
@@ -112,14 +134,23 @@ export default function ProspectDetailPage() {
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)}>
             <Pencil size={14} /> Edit &amp; Requirements
           </button>
-          {p.convertedLead ? (
+          {p.status === 'Lost' || p.isLost ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={handleRestore}>
+              <RotateCcw size={14} /> Restore to Prospects
+            </button>
+          ) : p.convertedLead ? (
             <Link href={`/leads/${p.convertedLead}`} className="btn btn-success btn-sm">
               View Lead ({p.convertedLeadId}) →
             </Link>
           ) : (
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleConvert}>
-              Convert to Lead
-            </button>
+            <>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleMarkLost}>
+                <Archive size={14} /> Mark Lost
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleConvert}>
+                Convert to Lead
+              </button>
+            </>
           )}
         </div>
       </div>

@@ -67,3 +67,21 @@ export async function remove(req, res, next) {
     return next(err);
   }
 }
+
+export async function markLost(req, res, next) {
+  try {
+    const data = await prospectService.markLostProspect(req.user._id, req.params.id, req.body?.reason, req.ip);
+    return sendSuccess(res, data, 'Prospect moved to Lost Clients.');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function restore(req, res, next) {
+  try {
+    const data = await prospectService.restoreProspect(req.user._id, req.params.id, req.ip);
+    return sendSuccess(res, data, 'Client restored to active Prospects.');
+  } catch (err) {
+    return next(err);
+  }
+}

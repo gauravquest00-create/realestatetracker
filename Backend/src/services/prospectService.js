@@ -11,14 +11,20 @@ import { recordActivity, recordAudit } from '../helpers/historyHelper.js';
 import { formatIstDisplay, getIstParts } from '../utils/dateTime.js';
 
 export async function listProspects(ownerId, query = {}) {
-  const { search, source, status, temperature, page = 1, limit = 20 } = query;
+  const { search, source, status, temperature, lostOnly, page = 1, limit = 20 } = query;
   const filter = { owner: ownerId };
+  if (lostOnly === 'true' || status === 'Lost') {
+    filter.$or = [{ isLost: true }, { status: 'Lost' }];
+  } else {
+    filter.isLost = { $ne: true };
+    filter.status = { $ne: 'Lost' };
+    if (status && status !== 'All') filter.status = status;
+  }
   if (source && source !== 'All') filter.source = source;
-  if (status && status !== 'All') filter.status = status;
   if (temperature && temperature !== 'All') filter.temperature = temperature;
   if (search) {
     const regex = new RegExp(search.trim(), 'i');
-    filter.$or = [
+    const searchOr = [
       { name: regex },
       { phone: regex },
       { prospectId: regex },
@@ -26,6 +32,12 @@ export async function listProspects(ownerId, query = {}) {
       { preferredLocation: regex },
       { propertyType: regex },
     ];
+    if (filter.$or) {
+      filter.$and = [{ $or: filter.$or }, { $or: searchOr }];
+      delete filter.$or;
+    } else {
+      filter.$or = searchOr;
+    }
   }
 
   const pageNum = Math.max(1, Number(page) || 1);
@@ -169,15 +181,24 @@ export async function updateProspect(ownerId, id, payload, ipAddress = '') {
     'purchaseTimeline', 'temperature', 'status', 'notes', 'projectName', 'projectRef',
     'budgetMin', 'budgetMax', 'currentResidency', 'fundingMode', 'loanPreApproved',
     'sizeMin', 'sizeMax', 'sizeUnit', 'bhkConfig', 'facingPreference', 'floorPreference',
-    'possessionPreference', 'additionalRequirements',
+    'possessionPreference', 'additionalRequirements', 'lostReason',
   ];
 
+  const prevStatus = existing.status;
   for (const field of fields) {
     if (payload[field] !== undefined) {
       existing[field] = payload[field];
     }
   }
   if (payload.phone) existing.normalizedPhone = normalizePhone(payload.phone);
+  if (payload.status === 'Lost' && prevStatus !== 'Lost') {
+    existing.isLost = true;
+    existing.lostAt = new Date();
+    existing.previousStatus = prevStatus === 'Converted' ? 'New' : prevStatus;
+  } else if (payload.status && payload.status !== 'Lost' && existing.isLost) {
+    existing.isLost = false;
+    existing.lostAt = null;
+  }
 
   await existing.save();
 
@@ -409,4 +430,91 @@ export async function deleteProspect(ownerId, id, ipAddress = '') {
     ipAddress,
   });
   return { deleted: true, prospectId: existing.prospectId };
+}
+
+
+export async function markLostProspect(ownerId, id, reason = '', ipAddress = '') {
+  const existing = await Prospect.findOne({ owner: ownerId, _id: id });
+  if (!existing) {
+    const err = new Error('Prospect not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (existing.status === 'Converted' && existing.convertedLead) {
+    const err = new Error('Converted prospects are managed under Leads, not Lost Clients.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const before = existing.toObject();
+  if (existing.status !== 'Lost') {
+    existing.previousStatus = existing.status || 'New';
+  }
+  existing.status = 'Lost';
+  existing.isLost = true;
+  existing.lostAt = new Date();
+  existing.lostReason = String(reason || '').trim();
+  await existing.save();
+
+  await recordActivity({
+    owner: ownerId,
+    entityId: existing.prospectId,
+    entityRef: existing._id,
+    entityType: 'Prospect',
+    relatedProspectId: existing.prospectId,
+    eventType: 'PROSPECT_MOVED_TO_LOST',
+    title: 'Moved to Lost Clients',
+    description: existing.lostReason ? `Reason: ${existing.lostReason}` : 'Prospect moved to Lost Clients / Recycle bin.',
+  });
+
+  await recordAudit({
+    owner: ownerId,
+    entityType: 'Prospect',
+    entityId: existing.prospectId,
+    action: 'UPDATE',
+    before,
+    after: existing.toObject(),
+    ipAddress,
+  });
+
+  return existing;
+}
+
+export async function restoreProspect(ownerId, id, ipAddress = '') {
+  const existing = await Prospect.findOne({ owner: ownerId, _id: id });
+  if (!existing) {
+    const err = new Error('Lost client record not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const before = existing.toObject();
+  const nextStatus = existing.previousStatus && existing.previousStatus !== 'Lost' ? existing.previousStatus : 'New';
+  existing.status = nextStatus;
+  existing.isLost = false;
+  existing.lostAt = null;
+  await existing.save();
+
+  await recordActivity({
+    owner: ownerId,
+    entityId: existing.prospectId,
+    entityRef: existing._id,
+    entityType: 'Prospect',
+    relatedProspectId: existing.prospectId,
+    eventType: 'PROSPECT_RESTORED',
+    title: 'Restored to Active Prospects',
+    description: `Restored from Lost Clients back to Prospects (${nextStatus}).`,
+  });
+
+  await recordAudit({
+    owner: ownerId,
+    entityType: 'Prospect',
+    entityId: existing.prospectId,
+    action: 'UPDATE',
+    before,
+    after: existing.toObject(),
+    ipAddress,
+  });
+
+  return existing;
 }

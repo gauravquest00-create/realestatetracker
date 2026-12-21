@@ -12,5 +12,7 @@ router.get('/:id', ctrl.getOne);
 router.put('/:id', ctrl.update);
 router.post('/:id/notes', ctrl.addNote);
 router.post('/:id/convert', ctrl.convert);
+router.post('/:id/mark-lost', ctrl.markLost);
+router.post('/:id/restore', ctrl.restore);
 router.delete('/:id', ctrl.remove);
 export default router;

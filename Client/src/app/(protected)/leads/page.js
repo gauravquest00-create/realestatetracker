@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Eye } from 'lucide-react';
+import { Eye, LayoutGrid, List } from 'lucide-react';
 import { leadApi } from '../../../services/api/leadApi';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useToast } from '../../../contexts/ToastContext';
@@ -20,8 +20,21 @@ export default function LeadsPage() {
   const [leadType, setLeadType] = useState('All');
   const [status, setStatus] = useState('All');
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState('table');
   const [loading, setLoading] = useState(true);
   const debouncedSearch = useDebounce(search, 300);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('ret_leads_view');
+      if (saved === 'table' || saved === 'gallery') setViewMode(saved);
+    } catch {}
+  }, []);
+
+  const changeViewMode = (mode) => {
+    setViewMode(mode);
+    try { window.localStorage.setItem('ret_leads_view', mode); } catch {}
+  };
 
   const loadLeads = useCallback(async () => {
     setLoading(true);
@@ -92,15 +105,63 @@ export default function LeadsPage() {
             <option value="All">All Stages</option>
             {LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}
           </select>
+          <div className="view-toggle-group" role="group" aria-label="View mode">
+            <button type="button" className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`} onClick={() => changeViewMode('table')}>
+              <List size={14} /> Table
+            </button>
+            <button type="button" className={`view-toggle-btn ${viewMode === 'gallery' ? 'active' : ''}`} onClick={() => changeViewMode('gallery')}>
+              <LayoutGrid size={14} /> Gallery
+            </button>
+          </div>
         </div>
 
-        <DataTable
-          columns={columns}
-          rows={items}
-          loading={loading}
-          emptyTitle="No qualified leads yet"
-          emptyDescription="Convert an interested prospect into a lead to start nurturing."
-        />
+        {viewMode === 'gallery' ? (
+          loading ? (
+            <div style={{ padding: 20, color: 'var(--text-muted)' }}>Loading leads...</div>
+          ) : items.length === 0 ? (
+            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
+              No qualified leads yet. Convert an interested prospect into a lead to start nurturing.
+            </div>
+          ) : (
+            <div className="crm-gallery-grid">
+              {items.map((r) => (
+                <div key={r._id} className="crm-gallery-card">
+                  <div className="crm-gallery-top">
+                    <div style={{ minWidth: 0 }}>
+                      <Link href={`/leads/${r._id}`} className="table-code" style={{ fontSize: 11.5 }}>{r.leadId} ← {r.prospectId}</Link>
+                      <div>
+                        <Link href={`/leads/${r._id}`} className="crm-gallery-title">{r.name}</Link>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                      <StatusBadge value={r.status} />
+                      <StatusBadge value={r.leadType} />
+                    </div>
+                  </div>
+                  <div className="crm-gallery-meta">
+                    <div><small>Phone</small><span>{r.phone || '—'}</span></div>
+                    <div><small>Budget</small><span>{r.budget || '—'}</span></div>
+                    <div><small>Location</small><span>{r.preferredLocation || r.location || '—'}</span></div>
+                    <div><small>Converted</small><span>{formatIstDateTime(r.convertedAt)}</span></div>
+                  </div>
+                  <div className="crm-gallery-actions">
+                    <Link href={`/leads/${r._id}`} className="btn btn-primary btn-sm">
+                      <Eye size={13} /> Open Workspace
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={items}
+            loading={loading}
+            emptyTitle="No qualified leads yet"
+            emptyDescription="Convert an interested prospect into a lead to start nurturing."
+          />
+        )}
       </div>
     </div>
   );

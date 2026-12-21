@@ -9,5 +9,7 @@ export const prospectApi = {
   update: (id, payload) => apiClient.put(`/prospects/${id}`, payload),
   addNote: (id, note) => apiClient.post(`/prospects/${id}/notes`, { note }),
   convertToLead: (id, payload) => apiClient.post(`/prospects/${id}/convert`, payload),
+  markLost: (id, reason = '') => apiClient.post(`/prospects/${id}/mark-lost`, { reason }),
+  restore: (id) => apiClient.post(`/prospects/${id}/restore`),
   remove: (id) => apiClient.delete(`/prospects/${id}`),
 };
