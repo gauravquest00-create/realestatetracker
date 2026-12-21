@@ -153,3 +153,27 @@
     display: none;
   }
 }
+
+@media (max-width: 768px) {
+  .topbar {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .topbar-left {
+    gap: 8px;
+  }
+  .topbar-right {
+    gap: 6px;
+  }
+  .topbar-search input {
+    height: 36px;
+    padding: 0 10px 0 32px;
+    font-size: 13px;
+  }
+  .topbar-icon-btn,
+  .topbar-menu-btn {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+}

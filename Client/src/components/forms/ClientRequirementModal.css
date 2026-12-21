@@ -1,0 +1,64 @@
+.crm-req-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.crm-req-section {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.crm-req-section h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--navy-900, var(--text-primary));
+}
+
+.crm-req-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.crm-req-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crm-req-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.crm-custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crm-custom-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .crm-req-grid {
+    grid-template-columns: 1fr;
+  }
+  .crm-custom-row {
+    grid-template-columns: 1fr 1fr auto;
+  }
+}

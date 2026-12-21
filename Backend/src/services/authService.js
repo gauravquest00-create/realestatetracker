@@ -3,6 +3,7 @@ import User from '../models/User.js';
 import { signAuthToken } from '../utils/jwt.js';
 import { getOrCreateSettings } from './settingsService.js';
 import { recordAudit } from '../helpers/historyHelper.js';
+import { syncWeeklyReportsOnLogin } from './performanceService.js';
 
 function sanitizeUser(userDoc) {
   const u = typeof userDoc.toObject === 'function' ? userDoc.toObject() : { ...userDoc };
@@ -41,6 +42,9 @@ export async function loginUser({ email, password, rememberMe = false, ipAddress
     ipAddress,
   });
 
+  // Auto-generate & store Monday/completed Tue-Sun weekly report on login
+  await syncWeeklyReportsOnLogin(user._id).catch(() => {});
+
   return { user: sanitizeUser(user), settings, token };
 }
 
@@ -72,6 +76,9 @@ export async function registerUser({ name, email, password, roleTitle, ipAddress
     ipAddress,
   });
 
+  // Auto-generate & store Monday/completed Tue-Sun weekly report on login
+  await syncWeeklyReportsOnLogin(user._id).catch(() => {});
+
   return { user: sanitizeUser(user), settings, token };
 }
 
@@ -83,6 +90,8 @@ export async function getSessionProfile(userId) {
     throw err;
   }
   const settings = await getOrCreateSettings(userId);
+  // Ensure completed Tue-Sun weekly report is generated & stored when session restores
+  syncWeeklyReportsOnLogin(userId).catch(() => {});
   return { user: sanitizeUser(user), settings };
 }
 

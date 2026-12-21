@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, Monitor } from 'lucide-react';
+import { ArrowRight, Check, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useToast } from '../../../contexts/ToastContext';
 import { validateLoginForm } from '../../../validators/formValidators';
@@ -134,22 +134,6 @@ export default function LoginPage() {
               <span>{submitting ? 'Signing In...' : 'Sign In'}</span>
               {!submitting && <ArrowRight size={17} />}
             </button>
-
-            <div className="login-divider">or</div>
-
-            <a
-              href={process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL || '#windows-desktop'}
-              className="login-win-btn"
-              onClick={(e) => {
-                if (!process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL || process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL.startsWith('#')) {
-                  e.preventDefault();
-                  showToast('Run "npm run electron:build" inside Client/ to generate the Windows EXE installer.', 'info', 5000);
-                }
-              }}
-            >
-              <Monitor size={17} />
-              <span>Download Windows App</span>
-            </a>
           </form>
 
           <div className="login-trust">Secure • Private • Personal</div>

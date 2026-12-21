@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Users, UserCheck, Calendar, PhoneCall, Briefcase,
   MapPin, Handshake, ClipboardCheck, TrendingUp, History, Building2,
-  ArrowLeftRight, Settings, ChevronLeft, ChevronRight, LogOut,
+  ArrowLeftRight, Settings, ChevronLeft, ChevronRight, LogOut, X,
 } from 'lucide-react';
 import { NAV_ITEMS } from '../../constants/navigation';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,29 +21,41 @@ const ICON_MAP = {
 export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile, badges = {} }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const isCollapsed = collapsed && !mobileOpen;
 
   return (
     <>
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-      <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+      <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header">
           <Link href="/dashboard" className="sidebar-brand" onClick={onCloseMobile}>
             <img src="/logo/logo.svg" alt="Real Estate Tracker" />
-            {!collapsed && (
+            {!isCollapsed && (
               <div className="sidebar-brand-text">
                 <h2>Real Estate Tracker</h2>
                 <span>Plan • Track • Grow</span>
               </div>
             )}
           </Link>
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            onClick={onToggleCollapse}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          </button>
+          {mobileOpen ? (
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              onClick={onCloseMobile}
+              aria-label="Close sidebar"
+            >
+              <X size={16} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              onClick={onToggleCollapse}
+              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            </button>
+          )}
         </div>
 
         <nav className="sidebar-nav" aria-label="Main navigation">
@@ -57,12 +69,12 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                 key={item.href}
                 href={item.href}
                 className={`sidebar-link ${active ? 'active' : ''}`}
-                title={collapsed ? item.label : undefined}
+                title={isCollapsed ? item.label : undefined}
                 onClick={onCloseMobile}
               >
                 <Icon size={18} />
-                {!collapsed && <span>{item.label}</span>}
-                {!collapsed && badgeCount > 0 && <span className="sidebar-badge">{badgeCount}</span>}
+                {!isCollapsed && <span>{item.label}</span>}
+                {!isCollapsed && badgeCount > 0 && <span className="sidebar-badge">{badgeCount}</span>}
               </Link>
             );
           })}
@@ -71,7 +83,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
         <div className="sidebar-footer">
           <div className="sidebar-user">
             <div className="sidebar-avatar">{getInitials(user?.name || 'GK')}</div>
-            {!collapsed && (
+            {!isCollapsed && (
               <div className="sidebar-user-meta">
                 <strong>{user?.name || 'Consultant'}</strong>
                 <small>{user?.roleTitle || 'Real Estate Consultant'}</small>

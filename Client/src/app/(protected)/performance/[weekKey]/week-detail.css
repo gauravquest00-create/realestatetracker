@@ -1,0 +1,126 @@
+.week-detail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.week-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue-600);
+}
+
+.week-hero-card {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.week-hero-card h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.week-hero-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.week-hero-score {
+  flex-shrink: 0;
+}
+
+.week-mid-grid {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 14px;
+}
+
+.week-row-selected {
+  background: var(--blue-50) !important;
+}
+
+.week-day-switcher {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.week-day-pills {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.week-day-pill {
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  border-radius: 11px;
+  padding: 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.week-day-pill:hover {
+  border-color: var(--blue-500);
+}
+
+.week-day-pill.active {
+  background: var(--blue-50);
+  border-color: var(--blue-600);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.14);
+}
+
+.week-pill-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.week-pill-date {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.week-day-pill small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue-600);
+}
+
+@media (max-width: 1024px) {
+  .week-mid-grid {
+    grid-template-columns: 1fr;
+  }
+  .week-day-pills {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .week-hero-card {
+    padding: 14px;
+  }
+  .week-hero-card h1 {
+    font-size: 17px;
+  }
+  .week-day-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

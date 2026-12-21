@@ -13,6 +13,7 @@ import DonutScore from '../../../components/charts/DonutScore';
 import TrendChart from '../../../components/charts/TrendChart';
 import PipelineFunnel from '../../../components/charts/PipelineFunnel';
 import ActivityTimeline from '../../../components/timeline/ActivityTimeline';
+import QuickScheduleModal from '../../../components/forms/QuickScheduleModal';
 import LoadingSkeleton from '../../../components/common/LoadingSkeleton';
 import { formatInrCompact, formatIstTime } from '../../../utils/formatters';
 import './dashboard.css';
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [scheduleMode, setScheduleMode] = useState(null);
 
   useEffect(() => {
     dashboardApi
@@ -208,14 +210,14 @@ export default function DashboardPage() {
               <UserCheck size={20} color="#7c3aed" />
               <span>Manage Leads</span>
             </Link>
-            <Link href="/meetings?new=1" className="quick-action-tile">
+            <button type="button" className="quick-action-tile" onClick={() => setScheduleMode('meeting')}>
               <Briefcase size={20} color="#16a34a" />
               <span>Schedule Meeting</span>
-            </Link>
-            <Link href="/site-visits?new=1" className="quick-action-tile">
+            </button>
+            <button type="button" className="quick-action-tile" onClick={() => setScheduleMode('visit')}>
               <MapPin size={20} color="#d97706" />
               <span>Plan Site Visit</span>
-            </Link>
+            </button>
             <Link href="/deals?new=1" className="quick-action-tile">
               <Handshake size={20} color="#059669" />
               <span>Create Deal</span>
@@ -227,6 +229,15 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      <QuickScheduleModal
+        open={Boolean(scheduleMode)}
+        mode={scheduleMode || 'meeting'}
+        onClose={() => setScheduleMode(null)}
+        onSaved={() => {
+          dashboardApi.getSummary().then((res) => setData(res.data)).catch(() => {});
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Bot, Palette, Shield, Target, User } from 'lucide-react';
 import { settingsApi } from '../../../services/api/settingsApi';
 import { authApi } from '../../../services/api/authApi';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -10,6 +11,14 @@ import '../prospects/prospects.css';
 import './settings.css';
 
 const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const SETTINGS_TABS = [
+  { key: 'Targets', label: 'Targets', icon: Target },
+  { key: 'Profile', label: 'Profile', icon: User },
+  { key: 'Automation', label: 'Automation', icon: Bot },
+  { key: 'Appearance', label: 'Appearance', icon: Palette },
+  { key: 'Security', label: 'Security', icon: Shield },
+];
 
 export default function SettingsPage() {
   const { user, setUser } = useAuth();
@@ -70,12 +79,25 @@ export default function SettingsPage() {
       </div>
 
       <div className="card settings-shell">
-        <aside className="settings-nav">
-          {['Targets', 'Profile', 'Automation', 'Appearance', 'Security'].map((t) => (
-            <button key={t} type="button" className={`settings-nav-btn ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
-              {t}
-            </button>
-          ))}
+        <aside className="settings-nav" role="tablist" aria-label="Settings sections">
+          {SETTINGS_TABS.map((t) => {
+            const Icon = t.icon;
+            const isActive = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                title={t.label}
+                className={`settings-nav-btn ${isActive ? 'active' : ''}`}
+                onClick={() => setTab(t.key)}
+              >
+                <Icon size={17} className="settings-nav-icon" />
+                <span className="settings-nav-label">{t.label}</span>
+              </button>
+            );
+          })}
         </aside>
 
         <section className="settings-panel">
@@ -138,7 +160,7 @@ export default function SettingsPage() {
           {tab === 'Automation' && (
             <>
               <h3 style={{ margin: 0 }}>Automated Cron Jobs (Asia/Kolkata)</h3>
-              <label className="day-check">
+              <label className="day-check" style={{ alignItems: 'flex-start' }}>
                 <input
                   type="checkbox"
                   checked={Boolean(settings.automation?.enableCronJobs)}
@@ -159,7 +181,7 @@ export default function SettingsPage() {
           )}
 
           {tab === 'Security' && (
-            <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 400 }}>
+            <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 420 }}>
               <h3 style={{ margin: 0 }}>Change Password</h3>
               <div className="form-field">
                 <label>Current Password</label>

@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { Pencil } from 'lucide-react';
 import { prospectApi } from '../../../../services/api/prospectApi';
 import { useToast } from '../../../../contexts/ToastContext';
 import StatusBadge from '../../../../components/common/StatusBadge';
 import ActivityTimeline from '../../../../components/timeline/ActivityTimeline';
 import LoadingSkeleton from '../../../../components/common/LoadingSkeleton';
+import ClientRequirementModal from '../../../../components/forms/ClientRequirementModal';
 import { formatIstDateTime, getInitials } from '../../../../utils/formatters';
 import './prospect-detail.css';
 
@@ -18,6 +20,7 @@ export default function ProspectDetailPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -32,6 +35,27 @@ export default function ProspectDetailPage() {
   }, [id, showToast]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const onProspectAction = (e) => {
+      const action = e.detail;
+      if (action === 'info') {
+        document.getElementById('prospect-info-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (action === 'timeline') {
+        document.getElementById('prospect-timeline-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (action === 'note') {
+        document.getElementById('prospect-note-input')?.focus();
+      } else if (action === 'convert') {
+        if (data?.prospect?.convertedLead) {
+          router.push(`/leads/${data.prospect.convertedLead}`);
+        } else if (data?.prospect) {
+          handleConvert();
+        }
+      }
+    };
+    window.addEventListener('ret:prospect-action', onProspectAction);
+    return () => window.removeEventListener('ret:prospect-action', onProspectAction);
+  });
 
   const handleAddNote = async (e) => {
     e.preventDefault();
@@ -59,10 +83,18 @@ export default function ProspectDetailPage() {
     }
   };
 
+  const handleSaveRequirements = async (payload) => {
+    await prospectApi.update(id, payload);
+    showToast('Prospect & buyer requirements updated.', 'success');
+    load();
+  };
+
   if (loading) return <div className="card"><LoadingSkeleton rows={6} /></div>;
   if (!data?.prospect) return <p>Prospect not found.</p>;
 
   const p = data.prospect;
+  const budgetText = p.budgetMin || p.budgetMax ? [p.budgetMin, p.budgetMax].filter(Boolean).join(' – ') : (p.budget || '—');
+  const sizeText = p.sizeMin || p.sizeMax ? `${[p.sizeMin, p.sizeMax].filter(Boolean).join('–')} ${p.sizeUnit || 'Sq. Yd.'}` : (p.sizeRequirement || '—');
 
   return (
     <div className="detail-page">
@@ -76,13 +108,16 @@ export default function ProspectDetailPage() {
             <div className="detail-meta">{p.prospectId} • {p.phone} {p.preferredLocation ? `• ${p.preferredLocation}` : ''}</div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="detail-header-actions">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)}>
+            <Pencil size={14} /> Edit &amp; Requirements
+          </button>
           {p.convertedLead ? (
-            <Link href={`/leads/${p.convertedLead}`} className="btn btn-success">
-              View Converted Lead ({p.convertedLeadId}) →
+            <Link href={`/leads/${p.convertedLead}`} className="btn btn-success btn-sm">
+              View Lead ({p.convertedLeadId}) →
             </Link>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={handleConvert}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={handleConvert}>
               Convert to Lead
             </button>
           )}
@@ -90,32 +125,54 @@ export default function ProspectDetailPage() {
       </div>
 
       <div className="detail-grid">
-        <div className="card" style={{ padding: 20 }}>
-          <h3 style={{ marginTop: 0 }}>Prospect Information</h3>
+        <div id="prospect-info-card" className="card" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h3 style={{ margin: 0 }}>Prospect &amp; Buyer Requirements</h3>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)}>Edit</button>
+          </div>
           <dl className="detail-info-list">
             <dt>Prospect ID</dt><dd>{p.prospectId}</dd>
             <dt>Source</dt><dd>{p.source}</dd>
             <dt>Priority</dt><dd><StatusBadge value={p.temperature} /></dd>
-            <dt>Property Type</dt><dd>{p.propertyType || '—'}</dd>
-            <dt>Size Requirement</dt><dd>{p.sizeRequirement || '—'}</dd>
-            <dt>Budget</dt><dd>{p.budget || '—'}</dd>
+            <dt>Current Residency</dt><dd>{p.currentResidency || '—'}</dd>
+            <dt>Budget Range</dt><dd>{budgetText}</dd>
+            <dt>Funding Mode</dt><dd>{p.fundingMode || 'Not Decided'}{p.loanPreApproved && p.loanPreApproved !== 'Not Applicable' ? ` (Loan: ${p.loanPreApproved})` : ''}</dd>
+            <dt>Property Type</dt><dd>{p.propertyType || '—'}{p.bhkConfig ? ` • ${p.bhkConfig}` : ''}</dd>
+            <dt>Size Preference</dt><dd>{sizeText}</dd>
+            <dt>Target Project</dt><dd>{p.projectName || p.projectRef?.name || '—'}</dd>
             <dt>Preferred Location</dt><dd>{p.preferredLocation || '—'}</dd>
+            <dt>Facing / Floor</dt><dd>{p.facingPreference || 'Any'} • {p.floorPreference || 'Any'}</dd>
+            <dt>Possession</dt><dd>{p.possessionPreference || 'Any'}</dd>
             <dt>Buying Purpose</dt><dd>{p.buyingPurpose || '—'}</dd>
             <dt>Timeline</dt><dd>{p.purchaseTimeline || '—'}</dd>
             <dt>Added On</dt><dd>{formatIstDateTime(p.createdAt)}</dd>
+            {(p.additionalRequirements || []).map((req, idx) => (
+              <div key={idx} style={{ display: 'contents' }}>
+                <dt>{req.label || 'Requirement'}</dt>
+                <dd>{req.value || '—'}</dd>
+              </div>
+            ))}
           </dl>
 
           <form className="note-box" onSubmit={handleAddNote}>
-            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add permanent timeline note..." />
+            <input id="prospect-note-input" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add permanent timeline note..." />
             <button type="submit" className="btn btn-navy">Add Note</button>
           </form>
         </div>
 
-        <div className="card" style={{ padding: 20 }}>
+        <div id="prospect-timeline-card" className="card" style={{ padding: 16 }}>
           <h3 style={{ marginTop: 0 }}>Full Activity Timeline</h3>
           <ActivityTimeline items={data.activities || []} />
         </div>
       </div>
+
+      <ClientRequirementModal
+        open={editOpen}
+        entityType="Prospect"
+        initialData={p}
+        onClose={() => setEditOpen(false)}
+        onSave={handleSaveRequirements}
+      />
     </div>
   );
 }

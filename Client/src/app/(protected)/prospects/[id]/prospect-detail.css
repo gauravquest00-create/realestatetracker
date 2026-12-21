@@ -1,67 +1,82 @@
 .detail-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .detail-back {
   font-size: 13px;
   font-weight: 600;
   color: var(--blue-600);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .detail-header-card {
-  padding: 20px;
+  padding: 18px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
 .detail-identity {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
 }
 
 .detail-avatar {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: var(--blue-100);
   color: var(--blue-700);
   font-weight: 800;
-  font-size: 18px;
+  font-size: 17px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .detail-identity h1 {
-  margin: 0 0 4px;
-  font-size: 20px;
+  margin: 0 0 3px;
+  font-size: 19px;
   font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .detail-meta {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-secondary);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .detail-grid {
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
-  gap: 16px;
+  gap: 14px;
 }
 
 .detail-info-list {
   display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 10px 12px;
+  grid-template-columns: 135px 1fr;
+  gap: 9px 12px;
   font-size: 13.5px;
 }
 
@@ -74,6 +89,7 @@
   margin: 0;
   color: var(--text-primary);
   font-weight: 600;
+  word-break: break-word;
 }
 
 .note-box {
@@ -83,5 +99,60 @@
 }
 
 @media (max-width: 900px) {
-  .detail-grid { grid-template-columns: 1fr; }
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .detail-page {
+    gap: 10px;
+  }
+
+  .detail-header-card {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .detail-avatar {
+    width: 42px;
+    height: 42px;
+    font-size: 15px;
+  }
+
+  .detail-identity h1 {
+    font-size: 17px;
+  }
+
+  .detail-header-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .detail-header-actions .select {
+    width: 100% !important;
+  }
+
+  .detail-header-actions .btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .detail-info-list {
+    grid-template-columns: 112px 1fr;
+    gap: 8px 10px;
+    font-size: 13px;
+  }
+
+  .note-box {
+    flex-direction: column;
+  }
+
+  .note-box .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }

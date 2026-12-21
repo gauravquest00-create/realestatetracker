@@ -70,3 +70,113 @@
   border-color: var(--red-500);
   color: var(--red-600);
 }
+
+/* Mobile Card View (hidden on desktop) */
+.dt-mobile-cards {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .data-table-wrap {
+    display: none;
+  }
+
+  .dt-mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    background: var(--bg-canvas);
+  }
+
+  .dt-mobile-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 2px 6px rgba(15, 29, 58, 0.04);
+  }
+
+  .dt-mobile-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .dt-mobile-card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .dt-mobile-code {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--blue-600);
+  }
+
+  .dt-mobile-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+
+  .dt-mobile-status {
+    flex-shrink: 0;
+  }
+
+  .dt-mobile-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-light);
+  }
+
+  .dt-mobile-meta-item {
+    min-width: 0;
+  }
+
+  .dt-mobile-meta-label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+
+  .dt-mobile-meta-val {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+
+  .dt-mobile-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-light);
+  }
+
+  .dt-mobile-card-actions .table-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .dt-mobile-card-actions .icon-action-btn {
+    width: 34px;
+    height: 34px;
+  }
+}

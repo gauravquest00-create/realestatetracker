@@ -114,7 +114,10 @@ export async function updateLead(ownerId, id, payload, ipAddress = '') {
   const fields = [
     'name', 'phone', 'email', 'location', 'propertyType', 'budget', 'budgetValue',
     'preferredLocation', 'sizeRequirement', 'buyingPurpose', 'purchaseTimeline',
-    'leadType', 'status', 'qualificationReason', 'nextFollowUpAt', 'projectRef', 'notes',
+    'leadType', 'status', 'qualificationReason', 'nextFollowUpAt', 'projectName', 'projectRef', 'notes',
+    'budgetMin', 'budgetMax', 'currentResidency', 'fundingMode', 'loanPreApproved',
+    'sizeMin', 'sizeMax', 'sizeUnit', 'bhkConfig', 'facingPreference', 'floorPreference',
+    'possessionPreference', 'additionalRequirements',
   ];
   for (const f of fields) {
     if (payload[f] !== undefined) existing[f] = payload[f];

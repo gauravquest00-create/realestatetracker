@@ -1,7 +1,8 @@
 .settings-shell {
   display: grid;
-  grid-template-columns: 220px 1fr;
-  min-height: 460px;
+  grid-template-columns: 225px 1fr;
+  align-items: start;
+  min-height: 440px;
 }
 
 .settings-nav {
@@ -9,25 +10,41 @@
   padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   background: var(--bg-subtle);
   border-radius: var(--radius-md) 0 0 var(--radius-md);
+  height: 100%;
 }
 
 .settings-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   text-align: left;
   padding: 10px 12px;
-  border-radius: 9px;
-  border: 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font-size: 13.5px;
   font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.settings-nav-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .settings-nav-btn.active {
   background: var(--blue-50);
+  border-color: var(--blue-100);
   color: var(--blue-600);
+  font-weight: 700;
+}
+
+.settings-nav-icon {
+  flex-shrink: 0;
 }
 
 .settings-panel {
@@ -46,12 +63,53 @@
 .day-check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
   font-weight: 600;
 }
 
 @media (max-width: 768px) {
-  .settings-shell { grid-template-columns: 1fr; }
-  .settings-nav { border-right: 0; border-bottom: 1px solid var(--border-light); flex-direction: row; overflow-x: auto; }
+  .settings-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+  }
+
+  .settings-nav {
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 24;
+    width: 100%;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-light);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .settings-nav-btn {
+    padding: 8px 10px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  /* Show icon on all tabs, show text ONLY on active tab */
+  .settings-nav-btn:not(.active) .settings-nav-label {
+    display: none;
+  }
+
+  .settings-nav-btn.active {
+    padding: 8px 14px;
+    flex: 1;
+  }
+
+  .settings-panel {
+    padding: 16px 14px;
+    gap: 14px;
+  }
 }

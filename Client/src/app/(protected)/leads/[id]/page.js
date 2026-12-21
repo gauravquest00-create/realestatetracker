@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { CalendarPlus, Eye, Handshake, Plus } from 'lucide-react';
+import { CalendarPlus, Eye, Handshake, Pencil, Plus } from 'lucide-react';
 import { leadApi } from '../../../../services/api/leadApi';
 import { dealApi } from '../../../../services/api/dealApi';
 import { useToast } from '../../../../contexts/ToastContext';
@@ -15,6 +15,7 @@ import StatusBadge from '../../../../components/common/StatusBadge';
 import ActivityTimeline from '../../../../components/timeline/ActivityTimeline';
 import LoadingSkeleton from '../../../../components/common/LoadingSkeleton';
 import Modal from '../../../../components/common/Modal';
+import ClientRequirementModal from '../../../../components/forms/ClientRequirementModal';
 import { formatInrCompact, formatIstDateTime, getInitials, toLocalDateTimeInput } from '../../../../utils/formatters';
 import '../../prospects/[id]/prospect-detail.css';
 import './lead-detail.css';
@@ -28,6 +29,7 @@ export default function LeadDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Overview');
   const [note, setNote] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
 
   // Mandatory Date & Time Schedule Modal for Follow-up / Meeting Scheduled / Site Visit
   const [scheduleStageModal, setScheduleStageModal] = useState(null);
@@ -63,6 +65,30 @@ export default function LeadDetailPage() {
   }, [id, showToast]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const onBottomAction = (e) => {
+      const action = e.detail;
+      if (action === 'overview') {
+        setActiveTab('Overview');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'followup') {
+        setActiveTab('Follow-ups');
+        openScheduleModal('Follow-up');
+      } else if (action === 'meeting') {
+        setActiveTab('Meetings');
+        openScheduleModal('Meeting Scheduled');
+      } else if (action === 'sitevisit') {
+        setActiveTab('Site Visits');
+        openScheduleModal('Site Visit');
+      } else if (action === 'deal') {
+        setActiveTab('Deals');
+        setDealModalOpen(true);
+      }
+    };
+    window.addEventListener('ret:lead-action', onBottomAction);
+    return () => window.removeEventListener('ret:lead-action', onBottomAction);
+  });
 
   const openScheduleModal = (targetStatus) => {
     const lead = data?.lead;
@@ -113,6 +139,12 @@ export default function LeadDetailPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSaveRequirements = async (payload) => {
+    await leadApi.update(id, payload);
+    showToast('Lead & buyer requirements updated.', 'success');
+    load();
   };
 
   const handlePriorityChange = async (leadType) => {
@@ -181,30 +213,33 @@ export default function LeadDetailPage() {
     <div className="detail-page">
       <Link href="/leads" className="detail-back">← Back to Leads</Link>
 
-      <div className="card">
-        <div className="detail-header-card">
-          <div className="detail-identity">
-            <div className="detail-avatar">{getInitials(l.name)}</div>
-            <div>
-              <h1>{l.name} <StatusBadge value={l.status} /></h1>
-              <div className="detail-meta">
-                {l.leadId} (from {l.prospectId}) • {l.phone} • {l.preferredLocation || l.location || 'India'}
-              </div>
+      <div className="card detail-header-card">
+        <div className="detail-identity">
+          <div className="detail-avatar">{getInitials(l.name)}</div>
+          <div>
+            <h1>{l.name} <StatusBadge value={l.status} /></h1>
+            <div className="detail-meta">
+              {l.leadId} (from {l.prospectId}) • {l.phone} • {l.preferredLocation || l.location || 'India'}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select className="select" style={{ width: 120 }} value={l.leadType} onChange={(e) => handlePriorityChange(e.target.value)}>
-              {TEMPERATURES.map((t) => <option key={t}>{t}</option>)}
-            </select>
-            <select className="select" style={{ width: 175 }} value={l.status} onChange={(e) => handleStatusChange(e.target.value)}>
-              {LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => openScheduleModal('Follow-up')}>
-              <CalendarPlus size={14} /> Schedule Follow-up
-            </button>
-          </div>
         </div>
+        <div className="detail-header-actions">
+          <select className="select" style={{ width: 120 }} value={l.leadType} onChange={(e) => handlePriorityChange(e.target.value)}>
+            {TEMPERATURES.map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <select className="select" style={{ width: 175 }} value={l.status} onChange={(e) => handleStatusChange(e.target.value)}>
+            {LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}
+          </select>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)}>
+            <Pencil size={14} /> Edit &amp; Requirements
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => openScheduleModal('Follow-up')}>
+            <CalendarPlus size={14} /> Schedule Follow-up
+          </button>
+        </div>
+      </div>
 
+      <div className="card lead-tabs-sticky">
         <div className="lead-tabs">
           {tabs.map((t) => (
             <button key={t.key} type="button" className={`lead-tab-btn ${activeTab === t.key ? 'active' : ''}`} onClick={() => setActiveTab(t.key)}>
@@ -217,18 +252,34 @@ export default function LeadDetailPage() {
       {activeTab === 'Overview' && (
         <div className="detail-grid">
           <div className="card" style={{ padding: 20 }}>
-            <h3 style={{ marginTop: 0 }}>Lead Information</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Lead &amp; Buyer Requirements</h3>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)}>Edit</button>
+            </div>
             <dl className="detail-info-list">
               <dt>Lead ID</dt><dd>{l.leadId}</dd>
               <dt>From Prospect</dt><dd>{l.prospectId}</dd>
               <dt>Converted On</dt><dd>{formatIstDateTime(l.convertedAt)} ({l.convertedWeekday})</dd>
               <dt>Lead Priority</dt><dd><StatusBadge value={l.leadType} /></dd>
-              <dt>Property Type</dt><dd>{l.propertyType || '—'}</dd>
-              <dt>Size</dt><dd>{l.sizeRequirement || '—'}</dd>
-              <dt>Budget</dt><dd>{l.budget || '—'}</dd>
+              <dt>Current Residency</dt><dd>{l.currentResidency || '—'}</dd>
+              <dt>Budget Range</dt><dd>{l.budgetMin || l.budgetMax ? [l.budgetMin, l.budgetMax].filter(Boolean).join(' – ') : (l.budget || '—')}</dd>
+              <dt>Funding Mode</dt><dd>{l.fundingMode || 'Not Decided'}{l.loanPreApproved && l.loanPreApproved !== 'Not Applicable' ? ` (Loan: ${l.loanPreApproved})` : ''}</dd>
+              <dt>Property Type</dt><dd>{l.propertyType || '—'}{l.bhkConfig ? ` • ${l.bhkConfig}` : ''}</dd>
+              <dt>Size Preference</dt><dd>{l.sizeMin || l.sizeMax ? `${[l.sizeMin, l.sizeMax].filter(Boolean).join('–')} ${l.sizeUnit || 'Sq. Yd.'}` : (l.sizeRequirement || '—')}</dd>
+              <dt>Target Project</dt><dd>{l.projectName || l.projectRef?.name || '—'}</dd>
               <dt>Preferred Location</dt><dd>{l.preferredLocation || '—'}</dd>
+              <dt>Facing / Floor</dt><dd>{l.facingPreference || 'Any'} • {l.floorPreference || 'Any'}</dd>
+              <dt>Possession</dt><dd>{l.possessionPreference || 'Any'}</dd>
+              <dt>Buying Purpose</dt><dd>{l.buyingPurpose || '—'}</dd>
+              <dt>Timeline</dt><dd>{l.purchaseTimeline || '—'}</dd>
               <dt>Next Follow-up</dt><dd>{l.nextFollowUpAt ? formatIstDateTime(l.nextFollowUpAt) : 'Not scheduled'}</dd>
               <dt>Qualification</dt><dd>{l.qualificationReason || '—'}</dd>
+              {(l.additionalRequirements || []).map((req, idx) => (
+                <div key={idx} style={{ display: 'contents' }}>
+                  <dt>{req.label || 'Requirement'}</dt>
+                  <dd>{req.value || '—'}</dd>
+                </div>
+              ))}
             </dl>
             <form className="note-box" onSubmit={handleAddNote}>
               <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add note to permanent lead timeline..." />
@@ -458,6 +509,13 @@ export default function LeadDetailPage() {
           </div>
         </form>
       </Modal>
+      <ClientRequirementModal
+        open={editOpen}
+        entityType="Lead"
+        initialData={l}
+        onClose={() => setEditOpen(false)}
+        onSave={handleSaveRequirements}
+      />
     </div>
   );
 }

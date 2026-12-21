@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { meetingApi } from '../../../services/api/meetingApi';
 import { siteVisitApi } from '../../../services/api/siteVisitApi';
 import { followUpApi } from '../../../services/api/followUpApi';
 import StatusBadge from '../../../components/common/StatusBadge';
+import QuickScheduleModal from '../../../components/forms/QuickScheduleModal';
 import { formatIstTime } from '../../../utils/formatters';
 import '../prospects/prospects.css';
 import './calendar.css';
@@ -24,8 +25,10 @@ export default function CalendarPage() {
   const [view, setView] = useState('Month');
   const [selectedDay, setSelectedDay] = useState(() => new Date().toISOString().slice(0, 10));
   const [events, setEvents] = useState([]);
+  const [scheduleModalMode, setScheduleModalMode] = useState(null);
+  const selectedDayRef = useRef(null);
 
-  useEffect(() => {
+  const loadEvents = useCallback(() => {
     Promise.all([meetingApi.list(), siteVisitApi.list(), followUpApi.list({ limit: 100 })])
       .then(([mRes, vRes, fRes]) => {
         const merged = [
@@ -49,6 +52,17 @@ export default function CalendarPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => { loadEvents(); }, [loadEvents]);
+
+  const handleSelectDay = (dateKey, hasEvents) => {
+    setSelectedDay(dateKey);
+    if (hasEvents || (typeof window !== 'undefined' && window.innerWidth <= 960)) {
+      setTimeout(() => {
+        selectedDayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -75,11 +89,18 @@ export default function CalendarPage() {
       <div className="module-header">
         <div>
           <h1>Calendar &amp; Schedule</h1>
-          <p>Click any aligned follow-up, meeting, or site visit to jump directly to the lead’s full profile.</p>
+          <p>Tap any date to jump to its schedule, or schedule a Follow-up, Meeting, or Site Visit right here.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Link href="/meetings?new=1" className="btn btn-primary">+ Schedule Meeting</Link>
-          <Link href="/site-visits?new=1" className="btn btn-secondary">+ Plan Site Visit</Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setScheduleModalMode('meeting')}>
+            + Schedule Meeting
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScheduleModalMode('visit')}>
+            + Plan Site Visit
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setScheduleModalMode('followup')}>
+            + Follow-up
+          </button>
         </div>
       </div>
 
@@ -112,7 +133,7 @@ export default function CalendarPage() {
                   <div
                     key={cell.key}
                     className={`cal-cell ${selectedDay === cell.key ? 'selected' : ''}`}
-                    onClick={() => setSelectedDay(cell.key)}
+                    onClick={() => handleSelectDay(cell.key, cellEvents.length > 0)}
                   >
                     <div className="cal-day-num">{cell.day}</div>
                     {cellEvents.slice(0, 2).map((ev) => (
@@ -121,7 +142,7 @@ export default function CalendarPage() {
                         href={getEventHref(ev)}
                         className={`cal-event-dot ${ev.kind}`}
                         onClick={(e) => e.stopPropagation()}
-                        title="Open Lead Details"
+                        title="Open Client Details"
                       >
                         {ev.title}
                       </Link>
@@ -132,7 +153,7 @@ export default function CalendarPage() {
               })}
             </div>
           ) : (
-            <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {(view === 'Day' ? dayEvents : events.slice(0, 25)).map((ev) => (
                 <Link key={ev.id} href={getEventHref(ev)} className="cal-agenda-item" style={{ display: 'block' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -148,8 +169,14 @@ export default function CalendarPage() {
           )}
         </div>
 
-        <div className="card cal-side-card">
-          <h3 style={{ margin: 0 }}>Selected Day ({selectedDay})</h3>
+        <div ref={selectedDayRef} className="card cal-side-card" style={{ scrollMarginTop: 76 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0 }}>Selected Day ({selectedDay})</h3>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+              {dayEvents.length} item{dayEvents.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
           {dayEvents.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>No events scheduled for this date.</p>
           ) : (
@@ -159,29 +186,33 @@ export default function CalendarPage() {
                   <strong>{formatIstTime(ev.scheduledAt)}</strong>
                   <StatusBadge value={ev.status} />
                 </div>
-                <div style={{ fontWeight: 600, marginTop: 4 }}>{ev.title}</div>
-                <small style={{ color: 'var(--text-muted)' }}>
-                  {ev.subtitle} • <span style={{ color: 'var(--blue-600)', fontWeight: 600 }}>View Lead →</span>
-                </small>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>{ev.title}</div>
+                <small style={{ color: 'var(--text-muted)' }}>{ev.subtitle} • <span style={{ color: 'var(--blue-600)' }}>Open Lead Profile →</span></small>
               </Link>
             ))
           )}
 
-          <h4 style={{ margin: '10px 0 0' }}>Upcoming Site Visits</h4>
+          <h4 style={{ margin: '10px 0 4px', fontSize: 13, color: 'var(--text-secondary)' }}>Upcoming Site Visits</h4>
           {weekendVisits.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>No upcoming site visits.</p>
+            <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: 0 }}>No upcoming site visits planned.</p>
           ) : (
             weekendVisits.map((v) => (
               <Link key={v.id} href={getEventHref(v)} className="cal-agenda-item" style={{ display: 'block' }}>
                 <strong>{v.title}</strong>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {v.dateKey} • {formatIstTime(v.scheduledAt)} • {v.subtitle}
-                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{v.dateKey} • {formatIstTime(v.scheduledAt)} ({v.subtitle})</div>
               </Link>
             ))
           )}
         </div>
       </div>
+
+      <QuickScheduleModal
+        open={Boolean(scheduleModalMode)}
+        mode={scheduleModalMode || 'meeting'}
+        defaultDateKey={selectedDay}
+        onClose={() => setScheduleModalMode(null)}
+        onSaved={loadEvents}
+      />
     </div>
   );
 }
