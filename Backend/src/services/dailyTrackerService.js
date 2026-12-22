@@ -98,21 +98,38 @@ export async function getDailyReport(ownerId, dateKeyInput) {
     await report.save();
   }
 
-  return report;
+  const createdTodayProspects = await Prospect.find({ owner: ownerId, createdDateKey: dateKey })
+    .select('prospectId name phone propertyType projectName location preferredLocation budget source status temperature convertedLead convertedLeadId notes createdAt')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const reportObj = typeof report.toObject === 'function' ? report.toObject() : report;
+  return {
+    ...reportObj,
+    createdTodayProspects,
+    createdTodayCount: createdTodayProspects.length,
+  };
 }
 
 export async function submitDailyReport(ownerId, payload) {
   const todayKey = getIstParts(new Date()).dateKey;
   const dateKey = payload.dateKey || todayKey;
-  const report = await getDailyReport(ownerId, dateKey);
+  await getDailyReport(ownerId, dateKey);
+  const report = await DailyReport.findOne({ owner: ownerId, dateKey });
 
+  const countViaTodayCreation = Boolean(payload.countViaTodayCreation);
   const hasProspectEntries = Array.isArray(payload.prospectEntries);
   const entries = hasProspectEntries ? payload.prospectEntries : [];
-  const totalProspectsRaw = payload.totalProspects !== undefined ? Number(payload.totalProspects) : entries.length;
+  const createdTodayCount = await Prospect.countDocuments({ owner: ownerId, createdDateKey: dateKey });
+  const totalProspectsRaw = countViaTodayCreation
+    ? createdTodayCount
+    : payload.totalProspects !== undefined
+    ? Number(payload.totalProspects)
+    : entries.length;
   const totalProspects = Number.isNaN(totalProspectsRaw) ? 0 : Math.max(0, Math.floor(totalProspectsRaw));
 
-  // Strict count match validation: Total Prospects must match added prospect entries
-  if (hasProspectEntries || payload.totalProspects !== undefined) {
+  // Strict count match validation only when NOT using "Count via Today's Created Prospects"
+  if (!countViaTodayCreation && (hasProspectEntries || payload.totalProspects !== undefined)) {
     if (entries.length > totalProspects) {
       const err = new Error(
         `Missing element / count mismatch: Total Prospects is ${totalProspects}, but you added ${entries.length} prospect(s). Please fill Total Prospects as ${entries.length} or remove ${entries.length - totalProspects} prospect(s).`
@@ -281,7 +298,7 @@ export async function submitDailyReport(ownerId, payload) {
 
   if (payload.calls !== undefined) report.metrics.calls = Math.max(0, Number(payload.calls) || 0);
   if (payload.callsTarget !== undefined) report.callsTarget = Math.max(1, Number(payload.callsTarget) || 15);
-  report.reportedTotalProspects = totalProspects;
+  report.reportedTotalProspects = countViaTodayCreation ? autoMetrics.newProspects : totalProspects;
   if (hasProspectEntries) {
     report.prospectEntries = processedEntries;
   }

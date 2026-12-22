@@ -34,6 +34,13 @@ const CLASS_MAP = {
   finalized: 'badge-green',
   'pending publish': 'badge-amber',
   'review day': 'badge-blue',
+  'follow-up': 'badge-amber',
+  'call back': 'badge-blue',
+  busy: 'badge-amber',
+  'switch off / unreachable': 'badge-red',
+  'no response': 'badge-neutral',
+  'visit scheduled': 'badge-purple',
+  'meeting scheduled': 'badge-purple',
 };
 
 export default function StatusBadge({ value }) {

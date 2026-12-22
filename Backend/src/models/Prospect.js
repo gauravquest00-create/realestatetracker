@@ -59,7 +59,7 @@ const prospectSchema = new mongoose.Schema(
     temperature: { type: String, enum: ['Hot', 'Warm', 'Cold'], default: 'Warm', index: true },
     status: {
       type: String,
-      enum: ['New', 'Contacted', 'Interested', 'Not Interested', 'No Response', 'Converted', 'Lost'],
+      enum: ['New', 'Contacted', 'Follow-up', 'Call Back', 'Busy', 'Switch Off / Unreachable', 'No Response', 'Interested', 'Visit Scheduled', 'Meeting Scheduled', 'Not Interested', 'Converted', 'Lost'],
       default: 'New',
       index: true,
     },

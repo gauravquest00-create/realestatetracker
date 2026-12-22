@@ -64,6 +64,8 @@ export default function DailyTrackerPage() {
   });
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [countViaTodayCreation, setCountViaTodayCreation] = useState(false);
+  const [createdTodayList, setCreatedTodayList] = useState([]);
 
   const load = useCallback(async () => {
     try {
@@ -96,7 +98,9 @@ export default function DailyTrackerPage() {
           }))
         : [];
       setProspectEntries(savedEntries);
-      setTotalProspects(r.reportedTotalProspects ?? savedEntries.length);
+      const createdList = Array.isArray(r.createdTodayProspects) ? r.createdTodayProspects : [];
+      setCreatedTodayList(createdList);
+      setTotalProspects(r.reportedTotalProspects ?? (savedEntries.length || createdList.length));
       setRemarks(r.dailyRemarks || '');
       setTomorrowsPlan(r.tomorrowsPlan || '');
       setChecklist({
@@ -140,10 +144,45 @@ export default function DailyTrackerPage() {
     );
   };
 
+  const handleSyncTodayCreated = () => {
+    setFormError('');
+    setCountViaTodayCreation(true);
+    setProspectEntries((prev) => {
+      const existingIds = new Set(prev.map((p) => String(p.prospectRef || '')));
+      const additions = createdTodayList
+        .filter((p) => !existingIds.has(String(p._id)))
+        .map((p) => ({
+          localKey: `created-${p._id}`,
+          name: p.name || '',
+          phone: p.phone || '',
+          propertyType: p.propertyType || 'Plot',
+          projectName: p.projectName || '',
+          location: p.preferredLocation || p.location || '',
+          budget: p.budget || '',
+          source: p.source || 'Cold Call',
+          nextFollowUpAt: '',
+          followUpType: 'Call',
+          notes: p.notes || '',
+          isLead: Boolean(p.convertedLead || p.convertedLeadId),
+          leadType: p.temperature || 'Warm',
+          prospectRef: p._id,
+          prospectId: p.prospectId || '',
+          leadRef: p.convertedLead || null,
+          leadId: p.convertedLeadId || '',
+          followUpRef: null,
+          followUpId: '',
+        }));
+      const merged = [...prev, ...additions];
+      setTotalProspects(merged.length);
+      return merged;
+    });
+    showToast(`Synced ${createdTodayList.length} prospect(s) created on ${dateKey}. Calls remain manual.`, 'success');
+  };
+
   const expectedProspects = Math.max(0, Number(totalProspects) || 0);
   const addedCount = prospectEntries.length;
-  const isOverCount = addedCount > expectedProspects;
-  const isUnderCount = addedCount < expectedProspects;
+  const isOverCount = !countViaTodayCreation && addedCount > expectedProspects;
+  const isUnderCount = !countViaTodayCreation && addedCount < expectedProspects;
   const hasCountMismatch = isOverCount || isUnderCount;
 
   const newLeadsPlanned = prospectEntries.filter((p) => p.isLead && !p.leadRef).length;
@@ -189,7 +228,8 @@ export default function DailyTrackerPage() {
         dateKey,
         calls: Number(calls) || 0,
         callsTarget: Number(callsTarget) || 15,
-        totalProspects: expectedProspects,
+        countViaTodayCreation,
+        totalProspects: countViaTodayCreation ? Math.max(createdTodayList.length, addedCount) : expectedProspects,
         prospectEntries: prospectEntries.map((row) => ({
           name: row.name.trim(),
           phone: row.phone.trim(),
@@ -307,6 +347,40 @@ export default function DailyTrackerPage() {
                 + Add Prospect
               </button>
             </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+              padding: '10px 12px',
+              borderRadius: 10,
+              background: countViaTodayCreation ? '#eff6ff' : 'var(--bg-subtle)',
+              border: `1px solid ${countViaTodayCreation ? '#93c5fd' : 'var(--border-light)'}`,
+              marginBottom: 12,
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={countViaTodayCreation}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setCountViaTodayCreation(checked);
+                  if (checked) {
+                    setTotalProspects(Math.max(createdTodayList.length, prospectEntries.length));
+                    setFormError('');
+                  }
+                }}
+              />
+              Count prospects via today&apos;s creation ({createdTodayList.length} created on {dateKey}) — calls remain manual
+            </label>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleSyncTodayCreated}>
+              Sync Today&apos;s Created Prospects ({createdTodayList.length})
+            </button>
           </div>
 
           <div className="dt-top-controls">

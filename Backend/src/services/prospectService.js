@@ -202,6 +202,15 @@ export async function updateProspect(ownerId, id, payload, ipAddress = '') {
 
   await existing.save();
 
+  const responseNote = String(payload.responseNote || payload.statusResponse || '').trim();
+  const statusChanged = payload.status && payload.status !== prevStatus;
+  if (responseNote) {
+    existing.notes = existing.notes
+      ? `${existing.notes}\n[${existing.status}] ${responseNote}`
+      : `[${existing.status}] ${responseNote}`;
+    await existing.save();
+  }
+
   await recordActivity({
     owner: ownerId,
     entityId: existing.prospectId,
@@ -209,9 +218,11 @@ export async function updateProspect(ownerId, id, payload, ipAddress = '') {
     entityType: 'Prospect',
     relatedProspectId: existing.prospectId,
     relatedLeadId: existing.convertedLeadId || null,
-    eventType: 'PROSPECT_UPDATED',
-    title: 'Requirement / Details Updated',
-    description: `Updated prospect profile (${existing.status}, ${existing.temperature}).`,
+    eventType: statusChanged ? 'PROSPECT_STATUS_CHANGED' : 'PROSPECT_UPDATED',
+    title: statusChanged ? `Status Changed: ${prevStatus} → ${existing.status}` : 'Requirement / Details Updated',
+    description: responseNote
+      ? `Client Response / Revert: ${responseNote} (Status: ${existing.status}, Priority: ${existing.temperature})`
+      : `Updated prospect profile (${existing.status}, ${existing.temperature}).`,
   });
 
   await recordAudit({

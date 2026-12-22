@@ -2,6 +2,8 @@ import Activity from '../models/Activity.js';
 import AuditLog from '../models/AuditLog.js';
 import { formatIstDisplay, getIstParts } from '../utils/dateTime.js';
 
+const DEDUPE_WINDOW_MS = 60 * 1000; // 60 seconds protection against double-clicks
+
 export async function recordActivity(
   {
     owner,
@@ -17,10 +19,32 @@ export async function recordActivity(
     occurredAt = new Date(),
     actionSource = 'user',
     metadata = {},
+    allowDuplicate = false,
   },
   session = null
 ) {
-  const parts = getIstParts(occurredAt);
+  const safeOccurredAt = occurredAt instanceof Date ? occurredAt : new Date(occurredAt);
+  const cleanTitle = String(title || '').trim();
+  const cleanDesc = String(description || '').trim();
+
+  if (!allowDuplicate && owner && entityId && eventType) {
+    const windowStart = new Date(safeOccurredAt.getTime() - DEDUPE_WINDOW_MS);
+    const windowEnd = new Date(safeOccurredAt.getTime() + DEDUPE_WINDOW_MS);
+    const existingQuery = Activity.findOne({
+      owner,
+      entityId,
+      eventType,
+      title: cleanTitle,
+      description: cleanDesc,
+      occurredAt: { $gte: windowStart, $lte: windowEnd },
+    });
+    const duplicate = session ? await existingQuery.session(session) : await existingQuery;
+    if (duplicate) {
+      return duplicate;
+    }
+  }
+
+  const parts = getIstParts(safeOccurredAt);
   const doc = {
     owner,
     entityId,
@@ -30,12 +54,12 @@ export async function recordActivity(
     relatedLeadId,
     relatedDealId,
     eventType,
-    title,
-    description,
-    occurredAt,
+    title: cleanTitle,
+    description: cleanDesc,
+    occurredAt: safeOccurredAt,
     dateKey: parts.dateKey,
     weekday: parts.weekday,
-    formattedTimestamp: formatIstDisplay(occurredAt),
+    formattedTimestamp: formatIstDisplay(safeOccurredAt),
     actionSource,
     metadata,
   };

@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Archive, Pencil, RotateCcw } from 'lucide-react';
 import { prospectApi } from '../../../../services/api/prospectApi';
 import { useToast } from '../../../../contexts/ToastContext';
+import { PROSPECT_STATUSES } from '../../../../constants/options';
 import StatusBadge from '../../../../components/common/StatusBadge';
 import ActivityTimeline from '../../../../components/timeline/ActivityTimeline';
 import LoadingSkeleton from '../../../../components/common/LoadingSkeleton';
@@ -21,12 +22,17 @@ export default function ProspectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState('');
   const [editOpen, setEditOpen] = useState(false);
+  const [quickStatus, setQuickStatus] = useState('New');
+  const [statusResponse, setStatusResponse] = useState('');
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [addingNote, setAddingNote] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await prospectApi.getOne(id);
       setData(res.data);
+      setQuickStatus(res.data?.prospect?.status || 'New');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -59,7 +65,8 @@ export default function ProspectDetailPage() {
 
   const handleAddNote = async (e) => {
     e.preventDefault();
-    if (!note.trim()) return;
+    if (!note.trim() || addingNote) return;
+    setAddingNote(true);
     try {
       await prospectApi.addNote(id, note);
       setNote('');
@@ -67,6 +74,32 @@ export default function ProspectDetailPage() {
       load();
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      setAddingNote(false);
+    }
+  };
+
+  const handleQuickStatusUpdate = async (e) => {
+    e.preventDefault();
+    if (savingStatus) return;
+    setSavingStatus(true);
+    try {
+      await prospectApi.update(id, {
+        status: quickStatus,
+        responseNote: statusResponse.trim(),
+      });
+      setStatusResponse('');
+      showToast(
+        quickStatus === 'Lost'
+          ? 'Moved to Lost Clients & logged in timeline.'
+          : `Status updated to ${quickStatus} & logged in timeline.`,
+        'success'
+      );
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSavingStatus(false);
     }
   };
 
@@ -161,6 +194,40 @@ export default function ProspectDetailPage() {
             <h3 style={{ margin: 0 }}>Prospect &amp; Buyer Requirements</h3>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditOpen(true)}>Edit</button>
           </div>
+          <form
+            onSubmit={handleQuickStatusUpdate}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              padding: '12px 0',
+              marginBottom: 12,
+              borderBottom: '1px solid var(--border-light)',
+            }}
+          >
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                className="select"
+                value={quickStatus}
+                onChange={(e) => setQuickStatus(e.target.value)}
+                style={{ flex: '1 1 170px' }}
+              >
+                {PROSPECT_STATUSES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={savingStatus}>
+                {savingStatus ? 'Saving...' : 'Update Status'}
+              </button>
+            </div>
+            <input
+              className="input"
+              value={statusResponse}
+              onChange={(e) => setStatusResponse(e.target.value)}
+              placeholder="Client response / revert (saved to timeline)..."
+            />
+          </form>
+
           <dl className="detail-info-list">
             <dt>Prospect ID</dt><dd>{p.prospectId}</dd>
             <dt>Source</dt><dd>{p.source}</dd>
@@ -187,7 +254,7 @@ export default function ProspectDetailPage() {
 
           <form className="note-box" onSubmit={handleAddNote}>
             <input id="prospect-note-input" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add permanent timeline note..." />
-            <button type="submit" className="btn btn-navy">Add Note</button>
+            <button type="submit" className="btn btn-navy" disabled={addingNote}>{addingNote ? "Adding..." : "Add Note"}</button>
           </form>
         </div>
 
