@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Users, UserCheck, Calendar, PhoneCall, Briefcase,
   MapPin, Handshake, ClipboardCheck, TrendingUp, History, Building2,
-  ArrowLeftRight, Settings, ChevronLeft, ChevronRight, LogOut, X, ArchiveRestore,
+  ArrowLeftRight, Settings, ChevronLeft, ChevronRight, LogOut, X, ArchiveRestore, PhoneOutgoing,
 } from 'lucide-react';
 import { NAV_ITEMS } from '../../constants/navigation';
 import { useAuth } from '../../contexts/AuthContext';
@@ -15,7 +15,7 @@ import './Sidebar.css';
 const ICON_MAP = {
   LayoutDashboard, Users, UserCheck, Calendar, PhoneCall, Briefcase,
   MapPin, Handshake, ClipboardCheck, TrendingUp, History, Building2,
-  ArrowLeftRight, Settings, ArchiveRestore,
+  ArrowLeftRight, Settings, ArchiveRestore, PhoneOutgoing,
 };
 
 export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile, badges = {} }) {

@@ -4,6 +4,7 @@ export const NAV_ITEMS = [
   { label: 'Leads', href: '/leads', icon: 'UserCheck' },
   { label: 'Lost Clients', href: '/lost-clients', icon: 'ArchiveRestore' },
   { label: 'Calendar', href: '/calendar', icon: 'Calendar' },
+  { label: 'Calling', href: '/calling', icon: 'PhoneOutgoing' },
   { label: 'Follow-ups', href: '/follow-ups', icon: 'PhoneCall', badgeKey: 'overdueFollowUps' },
   { label: 'Meetings', href: '/meetings', icon: 'Briefcase' },
   { label: 'Site Visits', href: '/site-visits', icon: 'MapPin' },

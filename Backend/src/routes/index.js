@@ -15,6 +15,7 @@ import settingsRoutes from './settingsRoutes.js';
 import notificationRoutes from './notificationRoutes.js';
 import importExportRoutes from './importExportRoutes.js';
 import uploadRoutes from './uploadRoutes.js';
+import callingRoutes from './callingRoutes.js';
 
 const router = Router();
 
@@ -38,5 +39,6 @@ router.use('/settings', settingsRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/data', importExportRoutes);
 router.use('/uploads', uploadRoutes);
+router.use('/calling', callingRoutes);
 
 export default router;
