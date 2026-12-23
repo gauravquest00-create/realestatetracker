@@ -2,6 +2,9 @@
 
 **Plan Smart. Track Everything. Never Miss a Follow-up. Close More Deals.**
 
+
+For Live Demo : https://realestatetrackers.vercel.app/
+
 Real Estate Tracker is a full-stack Personal Real Estate CRM and Performance Management System built with a strict two-folder architecture:
 - **`Client/`** — Next.js App Router (React, JavaScript/JSX, Plain CSS with dedicated per-page & per-component CSS files, Mobile PWA + Offline Sync Queue, and Electron Windows EXE wrapper sharing the exact same Client app & Backend APIs).
 - **`Backend/`** — Node.js + Express.js (100% ES Modules), MongoDB Atlas (Mongoose), optional Cloudinary media storage, Smart CSV/XLSX/XLS Import & Export engine, and automated `node-cron` jobs in `Asia/Kolkata` timezone.
