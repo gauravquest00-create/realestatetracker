@@ -1,25 +1,26 @@
 .calling-page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .calling-sheet-strip {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .calling-sheet-pill {
   border: 1px solid var(--border-light);
   background: var(--bg-surface);
   border-radius: 10px;
-  padding: 8px 12px;
+  padding: 7px 11px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 185px;
+  gap: 1px;
+  min-width: 170px;
   cursor: pointer;
   text-align: left;
   flex-shrink: 0;
@@ -31,7 +32,7 @@
 }
 
 .calling-sheet-pill strong {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -39,104 +40,189 @@
 }
 
 .calling-sheet-pill small {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-secondary);
 }
 
 .calling-kpi-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .calling-kpi {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
-  border-radius: 12px;
-  padding: 12px 14px;
+  border-radius: 10px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .calling-kpi small {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
 }
 
 .calling-kpi strong {
-  font-size: 20px;
+  font-size: 18px;
   color: var(--text-primary);
 }
 
+/* Calling list container with subtle background so each card stands out clearly */
 .calling-list {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: #f3f6fb;
 }
 
 .calling-row {
   display: grid;
-  grid-template-columns: 1.4fr 1.1fr 1.4fr auto;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1.55fr) 155px minmax(0, 1.35fr) auto;
+  gap: 10px;
   align-items: center;
-  padding: 12px 14px;
-  border-top: 1px solid var(--border-light);
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid #dbe4f0;
+  border-left: 3px solid #2563eb;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .calling-row.is-prospect {
   background: #f0fdf4;
+  border-color: #bbf7d0;
+  border-left-color: #16a34a;
+}
+
+.calling-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calling-title-group {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .calling-client-name {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.calling-row-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  flex-shrink: 0;
 }
 
 .calling-client-meta {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-secondary);
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+
+.calling-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.calling-sync-dot.synced { background: #16a34a; }
+.calling-sync-dot.error { background: #dc2626; }
+.calling-sync-dot.local { background: #94a3b8; }
 
 .calling-dial-actions {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
-.call-btn,
-.wa-btn {
+.call-icon-btn,
+.wa-icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 8px;
-  padding: 6px 10px;
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   border: none;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-.call-btn {
+.call-icon-btn {
   background: #2563eb;
   color: #fff;
 }
 
-.wa-btn {
+.wa-icon-btn {
   background: #16a34a;
   color: #fff;
+}
+
+.calling-controls-pair {
+  display: contents;
+}
+
+.calling-status-select {
+  height: 34px;
+  padding: 4px 8px;
+  font-size: 12.5px;
 }
 
 .calling-remark-box {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+.calling-remark-input {
+  height: 34px;
+  padding: 4px 9px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.calling-save-btn {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.calling-prospect-btn {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .calling-code-pre {
@@ -151,14 +237,61 @@
   margin: 0;
 }
 
+/* Mobile-first super compact card view: 3–4 records fit on one screen cleanly! */
 @media (max-width: 960px) {
-  .calling-row {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 12px;
+  .calling-kpi-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
 
-  .calling-kpi-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .calling-kpi {
+    padding: 8px 6px;
+    text-align: center;
+  }
+
+  .calling-kpi small {
+    font-size: 9px;
+  }
+
+  .calling-kpi strong {
+    font-size: 15px;
+  }
+
+  .calling-list {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .calling-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 9px 10px;
+  }
+
+  .calling-dial-actions .btn-label {
+    display: none;
+  }
+
+  .call-icon-btn,
+  .wa-icon-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  /* Status dropdown + Mark Prospect side-by-side on ONE single row! */
+  .calling-controls-pair {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .calling-client-meta {
+    white-space: normal;
+    line-height: 1.25;
   }
 }

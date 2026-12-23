@@ -463,88 +463,95 @@ export default function CallingPage() {
               return (
                 <div key={row._id} className={`calling-row ${row.isProspect ? 'is-prospect' : ''}`}>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="calling-client-name">{row.name || 'Unnamed'}</span>
-                      <span className="table-code" style={{ fontSize: 11 }}>Row #{row.sheetRowNumber}</span>
-                      {row.isProspect && row.prospectRef && (
-                        <Link href={`/prospects/${row.prospectRef}`} className="table-code" style={{ color: '#15803d', fontWeight: 800 }}>
-                          {row.prospectId} →
-                        </Link>
-                      )}
+                    <div className="calling-info-head">
+                      <div className="calling-title-group">
+                        <span
+                          className={`calling-sync-dot ${row.sheetSyncStatus || 'local'}`}
+                          title={`Sheet sync: ${row.sheetSyncStatus || 'local'}`}
+                        />
+                        <span className="calling-client-name">{row.name || 'Unnamed'}</span>
+                        <span className="calling-row-tag">#{row.sheetRowNumber}</span>
+                        {row.isProspect && row.prospectRef && (
+                          <Link href={`/prospects/${row.prospectRef}`} className="table-code" style={{ color: '#15803d', fontWeight: 800, fontSize: 11 }}>
+                            {row.prospectId}
+                          </Link>
+                        )}
+                      </div>
+                      <div className="calling-dial-actions">
+                        {dial && (
+                          <a
+                            href={`tel:${dial}`}
+                            className="call-icon-btn"
+                            aria-label="Call"
+                            onClick={() => handleUpdateRow(row, { incrementCall: true })}
+                          >
+                            <Phone size={14} /><span className="btn-label">Call</span>
+                          </a>
+                        )}
+                        {dial && (
+                          <a
+                            href={whatsappUrl(row.phone, row.name)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="wa-icon-btn"
+                            aria-label="WhatsApp"
+                          >
+                            <MessageCircle size={14} /><span className="btn-label">WA</span>
+                          </a>
+                        )}
+                      </div>
                     </div>
                     <div className="calling-client-meta">
-                      {row.phone || 'No phone'}
+                      <strong>{row.phone || 'No phone'}</strong>
                       {row.location ? ` • ${row.location}` : ''}
                       {row.requirement ? ` • ${row.requirement}` : ''}
                       {row.budget ? ` • ${row.budget}` : ''}
                     </div>
-                    <div className="calling-dial-actions">
-                      {dial && (
-                        <a
-                          href={`tel:${dial}`}
-                          className="call-btn"
-                          onClick={() => handleUpdateRow(row, { incrementCall: true })}
-                        >
-                          <Phone size={13} /> Call
-                        </a>
-                      )}
-                      {dial && (
-                        <a
-                          href={whatsappUrl(row.phone, row.name)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="wa-btn"
-                        >
-                          <MessageCircle size={13} /> WhatsApp
-                        </a>
-                      )}
-                      <StatusBadge value={row.sheetSyncStatus === 'synced' ? 'Completed' : row.sheetSyncStatus === 'error' ? 'Overdue' : 'New'} />
-                    </div>
                   </div>
 
-                  <div>
+                  <div className="calling-controls-pair">
                     <select
-                      className="select"
+                      className="select calling-status-select"
                       value={row.callStatus || 'Not Called'}
                       disabled={isBusy}
                       onChange={(e) => handleUpdateRow(row, { callStatus: e.target.value, incrementCall: false })}
                     >
                       {CALL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                     </select>
+
+                    <div className="calling-action-slot">
+                      {row.isProspect && row.prospectRef ? (
+                        <Link href={`/prospects/${row.prospectRef}`} className="btn btn-success btn-sm calling-prospect-btn">
+                          {row.prospectId} →
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm calling-prospect-btn"
+                          disabled={isBusy}
+                          onClick={() => handleConvertToProspect(row)}
+                        >
+                          <UserPlus size={13} /> {isBusy ? '...' : 'Prospect'}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="calling-remark-box">
                     <input
-                      className="input"
+                      className="input calling-remark-input"
                       value={remarkDrafts[row._id] ?? ''}
                       onChange={(e) => setRemarkDrafts((prev) => ({ ...prev, [row._id]: e.target.value }))}
-                      placeholder="Call remark / client revert..."
+                      placeholder="Remark / client revert..."
                     />
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-secondary btn-sm calling-save-btn"
                       disabled={isBusy}
                       onClick={() => handleUpdateRow(row, { remark: remarkDrafts[row._id] ?? '' })}
                     >
                       Save
                     </button>
-                  </div>
-
-                  <div>
-                    {row.isProspect && row.prospectRef ? (
-                      <Link href={`/prospects/${row.prospectRef}`} className="btn btn-success btn-sm">
-                        View {row.prospectId}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={isBusy}
-                        onClick={() => handleConvertToProspect(row)}
-                      >
-                        <UserPlus size={14} /> {isBusy ? 'Saving...' : 'Mark Prospect'}
-                      </button>
-                    )}
                   </div>
                 </div>
               );

@@ -21,7 +21,7 @@ const activitySchema = new mongoose.Schema(
     dateKey: { type: String, index: true },
     weekday: { type: String, default: '' },
     formattedTimestamp: { type: String, default: '' },
-    actionSource: { type: String, enum: ['user', 'cron', 'import', 'system'], default: 'user' },
+    actionSource: { type: String, enum: ['user', 'cron', 'import', 'calling_module', 'daily_report', 'system'], default: 'user' },
     metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
     status: { type: String, default: 'recorded' },
   },

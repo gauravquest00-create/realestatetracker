@@ -6,7 +6,7 @@ const auditLogSchema = new mongoose.Schema(
     entityType: { type: String, required: true, index: true },
     entityId: { type: String, required: true, index: true },
     action: { type: String, required: true },
-    source: { type: String, enum: ['user', 'cron', 'import', 'restore', 'system'], default: 'user' },
+    source: { type: String, enum: ['user', 'cron', 'import', 'calling_module', 'daily_report', 'restore', 'system'], default: 'user' },
     before: { type: mongoose.Schema.Types.Mixed, default: null },
     after: { type: mongoose.Schema.Types.Mixed, default: null },
     ipAddress: { type: String, default: '' },
