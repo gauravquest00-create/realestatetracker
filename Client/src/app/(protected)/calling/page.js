@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Copy, Headphones, LayoutGrid, MessageCircle, Phone, RefreshCw,
-  RotateCcw, Sheet, Table2, Trash2, Upload, UserPlus,
+  Check, Copy, Headphones, LayoutGrid, MessageCircle, Phone, Play, RefreshCw,
+  RotateCcw, Sheet, SkipForward, Square, Table2, Trash2, Upload, UserPlus,
 } from 'lucide-react';
 import { callingApi } from '../../../services/api/callingApi';
 import { useDebounce } from '../../../hooks/useDebounce';
