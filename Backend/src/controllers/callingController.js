@@ -90,3 +90,12 @@ export async function removeSheet(req, res, next) {
     return next(err);
   }
 }
+
+export async function retrySync(req, res, next) {
+  try {
+    const data = await callingService.retryFailedSync(req.user._id, req.params.id);
+    return sendSuccess(res, data, `Retried sync: ${data.syncedCount} synced, ${data.failedCount} failed.`);
+  } catch (err) {
+    return next(err);
+  }
+}

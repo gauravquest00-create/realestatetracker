@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import * as XLSX from 'xlsx';
 import CallingSheet from '../models/CallingSheet.js';
 import CallingRecord from '../models/CallingRecord.js';
@@ -5,7 +6,7 @@ import { normalizePhone } from '../helpers/duplicateHelper.js';
 import { getIstParts } from '../utils/dateTime.js';
 import { createProspect } from './prospectService.js';
 
-const VALID_CALL_STATUSES = new Set([
+const VALID_CALL_STATUSES = [
   'Not Called',
   'Connected',
   'Call Back',
@@ -15,7 +16,65 @@ const VALID_CALL_STATUSES = new Set([
   'Not Interested',
   'Interested',
   'Prospect',
-]);
+];
+const VALID_SET = new Set(VALID_CALL_STATUSES);
+
+/**
+ * Case-insensitive & typo-tolerant status normalizer.
+ * Handles direct Google Sheet edits like "not intrstd", "CALL BACK", "rnr", "switchoff", "intrested", etc.
+ */
+export function normalizeCallStatus(rawInput = '') {
+  const raw = String(rawInput || '').trim();
+  if (!raw) return 'Not Called';
+  if (VALID_SET.has(raw)) return raw;
+
+  const s = raw.toLowerCase().replace(/[_-]+/g, ' ').replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+  if (!s) return 'Not Called';
+
+  // Exact lowercase checks
+  for (const st of VALID_CALL_STATUSES) {
+    if (s === st.toLowerCase()) return st;
+  }
+
+  // Prospect / Converted
+  if (/\b(prospect|converted|convert|qualified|lead|^p\d+)\b/.test(s) || s.startsWith('prosp')) {
+    return 'Prospect';
+  }
+  // Not Interested (must check BEFORE "interested"!)
+  if (/\b(not\s*int|no\s*int|not\s*plan|uninterested|disinterested|reject|declined|nahi|not\s*looking|already\s*bought|^ni$)\b/.test(s)) {
+    return 'Not Interested';
+  }
+  // Interested
+  if (/\b(interest|intrstd|intrest|intrested|intrst|hot|warm|positive|wants?|site\s*visit|visit)\b/.test(s)) {
+    return 'Interested';
+  }
+  // Call Back
+  if (/\b(call\s*back|callback|cal\s*back|cb|call\s*later|call\s*tomorrow|call\s*tmrw|call\s*again|follow\s*up|followup|fu|reschedule)\b/.test(s)) {
+    return 'Call Back';
+  }
+  // Switch Off / Unreachable
+  if (/\b(switch\s*off|switchoff|switched\s*off|sw\s*off|so|power\s*off|unreachable|not\s*reachable|out\s*of\s*reach|invalid|wrong\s*number|wrong\s*no)\b/.test(s)) {
+    return 'Switch Off';
+  }
+  // No Response / RNR
+  if (/\b(no\s*resp|no\s*response|no\s*ans|no\s*answer|rnr|ring|ringing|not\s*pick|didnt\s*pick|unanswered|missed|np|nr|cut)\b/.test(s)) {
+    return 'No Response';
+  }
+  // Busy
+  if (/\b(busy|bzy|engaged|line\s*busy|in\s*meeting|driving|on\s*another\s*call|waiting)\b/.test(s)) {
+    return 'Busy';
+  }
+  // Connected
+  if (/\b(connect|connected|talked|spoke|answered|done|ok|details\s*shared|shared)\b/.test(s)) {
+    return 'Connected';
+  }
+  // Not Called / Fresh
+  if (/\b(not\s*call|uncalled|pending|fresh|new|todo|blank)\b/.test(s)) {
+    return 'Not Called';
+  }
+
+  return 'Not Called';
+}
 
 function pickField(rowObj = {}, patterns = []) {
   const entries = Object.entries(rowObj);
@@ -35,15 +94,11 @@ function mapRawRow(rowObj = {}) {
   const location = pickField(rowObj, [/location/i, /sector/i, /city/i, /area/i, /address/i]);
   const requirement = pickField(rowObj, [/requirement/i, /property/i, /project/i, /bhk/i, /type/i, /size/i]);
   const budget = pickField(rowObj, [/budget/i, /price/i, /amount/i]);
-  const rawStatus = pickField(rowObj, [/call\s*status/i, /^status$/i, /disposition/i]);
-  const remark = pickField(rowObj, [/remark/i, /note/i, /comment/i, /feedback/i, /response/i]);
+  const rawStatus = pickField(rowObj, [/call\s*status/i, /^status$/i, /disposition/i, /response/i]);
+  const remark = pickField(rowObj, [/remark/i, /note/i, /comment/i, /feedback/i]);
   const prospectId = pickField(rowObj, [/prospect\s*id/i]);
 
-  const callStatus = VALID_CALL_STATUSES.has(rawStatus)
-    ? rawStatus
-    : prospectId
-    ? 'Prospect'
-    : 'Not Called';
+  const callStatus = prospectId ? 'Prospect' : normalizeCallStatus(rawStatus);
 
   return {
     name: name || 'Unknown Contact',
@@ -53,6 +108,7 @@ function mapRawRow(rowObj = {}) {
     location,
     requirement,
     budget,
+    rawStatus,
     callStatus,
     remark,
     prospectId,
@@ -139,13 +195,22 @@ async function upsertRecordsFromRows(ownerId, sheet, rows = [], isGoogle = false
         owner: ownerId,
         sheet: sheet._id,
         sheetRowNumber: rowNumber,
-        ...mapped,
+        name: mapped.name,
+        phone: mapped.phone,
+        normalizedPhone: mapped.normalizedPhone,
+        email: mapped.email,
+        location: mapped.location,
+        requirement: mapped.requirement,
+        budget: mapped.budget,
+        callStatus: mapped.callStatus,
+        remark: mapped.remark,
+        prospectId: mapped.prospectId,
+        isProspect: mapped.isProspect,
         rawData,
         sheetSyncStatus: isGoogle ? 'synced' : 'local',
       });
       added += 1;
     } else {
-      // Preserve local callStatus / remark / prospect link if already worked in CRM
       existing.name = mapped.name || existing.name;
       existing.phone = mapped.phone || existing.phone;
       existing.normalizedPhone = mapped.normalizedPhone || existing.normalizedPhone;
@@ -154,9 +219,23 @@ async function upsertRecordsFromRows(ownerId, sheet, rows = [], isGoogle = false
       existing.requirement = mapped.requirement || existing.requirement;
       existing.budget = mapped.budget || existing.budget;
       existing.rawData = rawData;
+
+      // Sheet-wins smart pull for direct edits made in Google Sheet (only when no pending CRM error)
       if (isGoogle && existing.sheetSyncStatus !== 'error') {
+        if (mapped.rawStatus && !existing.isProspect) {
+          existing.callStatus = mapped.callStatus;
+        }
+        if (mapped.remark && mapped.remark !== existing.remark) {
+          existing.remark = mapped.remark;
+        }
+        if (mapped.prospectId && !existing.prospectId) {
+          existing.prospectId = mapped.prospectId;
+          existing.isProspect = true;
+          existing.callStatus = 'Prospect';
+        }
         existing.sheetSyncStatus = 'synced';
       }
+
       await existing.save();
       updated += 1;
     }
@@ -177,12 +256,13 @@ export async function listCallingSheets(ownerId) {
 
   const stats = await Promise.all(
     sheets.map(async (s) => {
-      const [totalRows, calledCount, calledToday, prospectCount, interestedCount] = await Promise.all([
+      const [totalRows, calledCount, calledToday, prospectCount, interestedCount, errorCount] = await Promise.all([
         CallingRecord.countDocuments({ owner: ownerId, sheet: s._id }),
         CallingRecord.countDocuments({ owner: ownerId, sheet: s._id, callStatus: { $ne: 'Not Called' } }),
         CallingRecord.countDocuments({ owner: ownerId, sheet: s._id, lastCalledDateKey: todayKey }),
         CallingRecord.countDocuments({ owner: ownerId, sheet: s._id, isProspect: true }),
         CallingRecord.countDocuments({ owner: ownerId, sheet: s._id, callStatus: 'Interested' }),
+        CallingRecord.countDocuments({ owner: ownerId, sheet: s._id, sheetSyncStatus: 'error' }),
       ]);
       return {
         ...s,
@@ -191,6 +271,7 @@ export async function listCallingSheets(ownerId) {
         calledToday,
         prospectCount,
         interestedCount,
+        errorCount,
       };
     })
   );
@@ -248,6 +329,38 @@ export async function syncGoogleSheet(ownerId, sheetId) {
   return { sheet, syncStats };
 }
 
+export async function retryFailedSync(ownerId, sheetId) {
+  const sheet = await CallingSheet.findOne({ owner: ownerId, _id: sheetId });
+  if (!sheet || !sheet.webAppUrl) {
+    const err = new Error('Google Sheet link not found for retry.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const failedRows = await CallingRecord.find({ owner: ownerId, sheet: sheet._id, sheetSyncStatus: 'error' });
+  let syncedCount = 0;
+  let failedCount = 0;
+
+  for (const rec of failedRows) {
+    const res = await pushRowUpdateToAppsScript(sheet, {
+      rowNumber: rec.sheetRowNumber,
+      status: rec.callStatus,
+      remark: rec.remark,
+      prospectId: rec.prospectId || '',
+    });
+    if (res.synced) {
+      rec.sheetSyncStatus = 'synced';
+      rec.lastSyncError = '';
+      syncedCount += 1;
+    } else {
+      rec.lastSyncError = res.error || 'Sync failed';
+      failedCount += 1;
+    }
+    await rec.save();
+  }
+
+  return { syncedCount, failedCount };
+}
+
 export async function importCallingFile(ownerId, { name = '', webAppUrl = '', buffer, originalname = 'calling.xlsx' }) {
   const cleanUrl = webAppUrl ? validateWebAppUrl(webAppUrl) : '';
   const workbook = XLSX.read(buffer, { type: 'buffer' });
@@ -289,10 +402,12 @@ export async function importCallingFile(ownerId, { name = '', webAppUrl = '', bu
 }
 
 export async function listCallingRecords(ownerId, query = {}) {
-  const { sheetId, status, search, page = 1, limit = 50 } = query;
-  const filter = { owner: ownerId };
-  if (sheetId && sheetId !== 'All') filter.sheet = sheetId;
-  if (status && status !== 'All') filter.callStatus = status;
+  const { sheetId, status, search, page = 1, limit = 100 } = query;
+  const baseFilter = { owner: ownerId };
+  if (sheetId && sheetId !== 'All') baseFilter.sheet = sheetId;
+
+  const filter = { ...baseFilter };
+  if (status && status !== 'All') filter.callStatus = normalizeCallStatus(status);
   if (search) {
     const regex = new RegExp(search.trim(), 'i');
     filter.$or = [
@@ -306,16 +421,42 @@ export async function listCallingRecords(ownerId, query = {}) {
   }
 
   const pageNum = Math.max(1, Number(page) || 1);
-  const limitNum = Math.min(200, Math.max(1, Number(limit) || 50));
+  const limitNum = Math.min(300, Math.max(1, Number(limit) || 100));
   const skip = (pageNum - 1) * limitNum;
 
-  const [items, total] = await Promise.all([
+  const aggMatch = {
+    owner: mongoose.Types.ObjectId.isValid(ownerId)
+      ? new mongoose.Types.ObjectId(ownerId)
+      : ownerId,
+  };
+  if (sheetId && sheetId !== 'All') {
+    aggMatch.sheet = mongoose.Types.ObjectId.isValid(sheetId)
+      ? new mongoose.Types.ObjectId(sheetId)
+      : sheetId;
+  }
+
+  const [items, total, aggCounts, errorCount] = await Promise.all([
     CallingRecord.find(filter).sort({ sheetRowNumber: 1 }).skip(skip).limit(limitNum).lean(),
     CallingRecord.countDocuments(filter),
+    CallingRecord.aggregate([
+      { $match: aggMatch },
+      { $group: { _id: '$callStatus', count: { $sum: 1 } } },
+    ]),
+    CallingRecord.countDocuments({ ...baseFilter, sheetSyncStatus: 'error' }),
   ]);
+
+  const statusCounts = { All: 0 };
+  for (const st of VALID_CALL_STATUSES) statusCounts[st] = 0;
+  for (const row of aggCounts) {
+    const key = row._id && VALID_SET.has(row._id) ? row._id : normalizeCallStatus(row._id || '');
+    statusCounts[key] = (statusCounts[key] || 0) + row.count;
+    statusCounts.All += row.count;
+  }
 
   return {
     items,
+    statusCounts,
+    errorCount,
     pagination: { page: pageNum, limit: limitNum, total, totalPages: Math.ceil(total / limitNum) || 1 },
   };
 }
@@ -332,13 +473,13 @@ export async function updateCallingRecord(ownerId, id, payload = {}) {
   const now = new Date();
   const todayKey = getIstParts(now).dateKey;
 
-  if (payload.callStatus && VALID_CALL_STATUSES.has(payload.callStatus)) {
-    record.callStatus = payload.callStatus;
+  if (payload.callStatus !== undefined) {
+    record.callStatus = normalizeCallStatus(payload.callStatus);
   }
   if (payload.remark !== undefined) {
     record.remark = String(payload.remark).trim();
   }
-  if (payload.incrementCall || (payload.callStatus && payload.callStatus !== 'Not Called')) {
+  if (payload.incrementCall || (payload.callStatus && record.callStatus !== 'Not Called')) {
     if (payload.incrementCall) record.callCount = (record.callCount || 0) + 1;
     record.lastCalledAt = now;
     record.lastCalledDateKey = todayKey;
@@ -363,10 +504,7 @@ export async function updateCallingRecord(ownerId, id, payload = {}) {
   }
 
   await record.save();
-  return {
-    record,
-    syncResult,
-  };
+  return { record, syncResult };
 }
 
 export async function convertCallingRecordToProspect(ownerId, id, overrides = {}) {
@@ -407,7 +545,6 @@ export async function convertCallingRecordToProspect(ownerId, id, overrides = {}
     { allowDuplicate: true, actionSource: 'calling_module' }
   );
 
-  // Never delete the row from Calling list or Google Sheet!
   record.isProspect = true;
   record.prospectRef = prospect._id;
   record.prospectId = prospect.prospectId;
