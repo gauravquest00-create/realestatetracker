@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, Palette, Shield, Target, User } from 'lucide-react';
+import { Bot, Palette, PhoneCall, Shield, Target, User } from 'lucide-react';
 import { settingsApi } from '../../../services/api/settingsApi';
 import { authApi } from '../../../services/api/authApi';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useToast } from '../../../contexts/ToastContext';
+import { ALL_CALL_STATUSES, loadCallingSettings, saveCallingSettings } from '../../../utils/callingSettings';
 import '../prospects/prospects.css';
 import './settings.css';
 
@@ -15,6 +16,7 @@ const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const SETTINGS_TABS = [
   { key: 'Targets', label: 'Targets', icon: Target },
   { key: 'Profile', label: 'Profile', icon: User },
+  { key: 'Calling', label: 'Calling', icon: PhoneCall },
   { key: 'Automation', label: 'Automation', icon: Bot },
   { key: 'Appearance', label: 'Appearance', icon: Palette },
   { key: 'Security', label: 'Security', icon: Shield },
@@ -30,9 +32,11 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState({ name: user?.name || '', phone: user?.phone || '', roleTitle: user?.roleTitle || '' });
   const [pwd, setPwd] = useState({ currentPassword: '', newPassword: '' });
   const [saving, setSaving] = useState(false);
+  const [callingCfg, setCallingCfg] = useState({ includedStatuses: [], autoDialOnAdvance: true });
 
   useEffect(() => {
     settingsApi.get().then((res) => setSettings(res.data)).catch(() => {});
+    setCallingCfg(loadCallingSettings());
   }, []);
 
   const toggleDay = (day) => {
@@ -154,6 +158,68 @@ export default function SettingsPage() {
                 <div className="form-field"><label>Phone</label><input className="input" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></div>
               </div>
               <div><button type="button" className="btn btn-primary" onClick={handleSave} disabled={saving}>Save Profile</button></div>
+            </>
+          )}
+
+          {tab === 'Calling' && (
+            <>
+              <h3 style={{ margin: 0 }}>Auto Call Status Rules</h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13 }}>
+                Tick the call statuses Auto Call should include. Unticked statuses (by default <strong>Not Interested</strong> and <strong>Prospect</strong>) are skipped during Auto Call so you can call them manually.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 10 }}>
+                {ALL_CALL_STATUSES.map((st) => {
+                  const checked = callingCfg.includedStatuses.includes(st);
+                  return (
+                    <label
+                      key={st}
+                      className="day-check"
+                      style={{
+                        border: checked ? '1px solid #2563eb' : '1px solid var(--border-light)',
+                        background: checked ? '#eff6ff' : 'var(--bg-surface)',
+                        borderRadius: 10,
+                        padding: '8px 10px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? Array.from(new Set([...callingCfg.includedStatuses, st]))
+                            : callingCfg.includedStatuses.filter((item) => item !== st);
+                          setCallingCfg({ ...callingCfg, includedStatuses: next });
+                        }}
+                      />
+                      <span style={{ fontWeight: 600, fontSize: 13 }}>{st}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <label className="day-check" style={{ alignItems: 'flex-start', marginTop: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(callingCfg.autoDialOnAdvance)}
+                  onChange={(e) => setCallingCfg({ ...callingCfg, autoDialOnAdvance: e.target.checked })}
+                />
+                <span style={{ fontSize: 13 }}>
+                  <strong>Auto-open phone dialer</strong> when moving to the next contact in Auto Call
+                </span>
+              </label>
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const saved = saveCallingSettings(callingCfg);
+                    setCallingCfg(saved);
+                    showToast('Calling settings saved!', 'success');
+                  }}
+                >
+                  Save Calling Settings
+                </button>
+              </div>
             </>
           )}
 

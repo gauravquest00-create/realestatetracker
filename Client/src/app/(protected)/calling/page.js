@@ -3,27 +3,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Check, Copy, Headphones, LayoutGrid, MessageCircle, Phone, Play, RefreshCw,
-  RotateCcw, Sheet, SkipForward, Square, Table2, Trash2, Upload, UserPlus,
+  Check, Copy, LayoutGrid, MessageCircle, Phone, Play, RefreshCw,
+  RotateCcw, Settings, Sheet, SkipForward, Square, Table2, Trash2, Upload, UserPlus,
 } from 'lucide-react';
 import { callingApi } from '../../../services/api/callingApi';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useToast } from '../../../contexts/ToastContext';
 import Modal from '../../../components/common/Modal';
+import {
+  ALL_CALL_STATUSES,
+  loadCallingSettings,
+  saveCallingSettings,
+} from '../../../utils/callingSettings';
 import '../prospects/prospects.css';
 import './calling.css';
 
-const CALL_STATUSES = [
-  'Not Called',
-  'Connected',
-  'Call Back',
-  'Busy',
-  'Switch Off',
-  'No Response',
-  'Not Interested',
-  'Interested',
-  'Prospect',
-];
+const CALL_STATUSES = ALL_CALL_STATUSES;
 
 const QUICK_REMARKS = [
   'Details Shared',
@@ -189,6 +184,17 @@ function whatsappUrl(phone = '', name = '') {
   return `https://wa.me/${full}?text=${text}`;
 }
 
+function triggerDialer(phone = '') {
+  const dial = cleanDialNumber(phone);
+  if (!dial || typeof window === 'undefined') return false;
+  try {
+    window.location.href = `tel:${dial}`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default function CallingPage() {
   const { showToast } = useToast();
   const [sheets, setSheets] = useState([]);
@@ -205,23 +211,26 @@ export default function CallingPage() {
   const [retrying, setRetrying] = useState(false);
 
   const [remarkDrafts, setRemarkDrafts] = useState({});
-  const [saveState, setSaveState] = useState({}); // { [id]: 'saving' | 'synced' | 'error' }
+  const [saveState, setSaveState] = useState({});
   const debounceTimers = useRef({});
   const lastSavedRemarks = useRef({});
 
-  // Power Dialer Mode
-  const [dialerOpen, setDialerOpen] = useState(false);
-  const [dialerQueue, setDialerQueue] = useState([]);
-  const [dialerIndex, setDialerIndex] = useState(0);
-  const [dialerRemark, setDialerRemark] = useState('');
-  const [dialerBusy, setDialerBusy] = useState(false);
+  // Calling Settings (skip statuses + auto-dial toggle)
+  const [callingCfg, setCallingCfg] = useState({
+    includedStatuses: ALL_CALL_STATUSES.filter((s) => s !== 'Not Interested' && s !== 'Prospect'),
+    autoDialOnAdvance: true,
+  });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draftCfg, setDraftCfg] = useState(callingCfg);
 
-  // Auto Call Focus Mode (highlights one row, blurs rest, hides completed on any status event)
+  // Auto Call Focus Mode
   const [autoCallActive, setAutoCallActive] = useState(false);
-  const [autoCallHiddenIds, setAutoCallHiddenIds] = useState({});
+  const [autoCallQueueIds, setAutoCallQueueIds] = useState([]);
+  const [autoCallCompletedIds, setAutoCallCompletedIds] = useState({});
+  const [autoCallSkippedCount, setAutoCallSkippedCount] = useState(0);
   const [autoCallFocusId, setAutoCallFocusId] = useState('');
   const [autoCallBusy, setAutoCallBusy] = useState(false);
-  const activeRowRef = useRef(null);
+  const focusCardRef = useRef(null);
 
   // Connect / Import Modals
   const [googleOpen, setGoogleOpen] = useState(false);
@@ -239,6 +248,9 @@ export default function CallingPage() {
   const debouncedSearch = useDebounce(search, 300);
 
   useEffect(() => {
+    const loaded = loadCallingSettings();
+    setCallingCfg(loaded);
+    setDraftCfg(loaded);
     try {
       const saved = window.localStorage.getItem('ret_calling_view');
       if (saved === 'table' || saved === 'cards') {
@@ -305,128 +317,21 @@ export default function CallingPage() {
 
   const activeSheet = sheets.find((s) => s._id === selectedSheetId) || null;
 
-  const visibleRecords = autoCallActive
-    ? records.filter((r) => !autoCallHiddenIds[r._id])
-    : records;
+  // Build eligible Auto Call queue respecting Calling Settings
+  const eligibleRows = records.filter((r) => callingCfg.includedStatuses.includes(r.callStatus || 'Not Called'));
+  const skippedBySettingsCount = records.length - eligibleRows.length;
+
+  const autoCallQueue = autoCallActive
+    ? autoCallQueueIds
+        .filter((id) => !autoCallCompletedIds[id])
+        .map((id) => records.find((r) => r._id === id))
+        .filter(Boolean)
+    : [];
 
   const currentAutoRow = autoCallActive
-    ? (visibleRecords.find((r) => r._id === autoCallFocusId) || visibleRecords[0] || null)
+    ? (autoCallQueue.find((r) => r._id === autoCallFocusId) || autoCallQueue[0] || null)
     : null;
 
-  useEffect(() => {
-    if (autoCallActive && currentAutoRow && activeRowRef.current) {
-      try {
-        activeRowRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } catch {}
-    }
-  }, [autoCallActive, currentAutoRow?._id]);
-
-  const startAutoCall = () => {
-    if (records.length === 0) {
-      showToast('No records available to auto call.', 'info');
-      return;
-    }
-    const firstUncalled = records.find((r) => (r.callStatus || 'Not Called') === 'Not Called');
-    const target = firstUncalled || records[0];
-    setAutoCallHiddenIds({});
-    setAutoCallFocusId(target._id);
-    setAutoCallActive(true);
-    showToast('Auto Call started — update status (even same status) to move to next record.', 'info');
-  };
-
-  const stopAutoCall = () => {
-    setAutoCallActive(false);
-    setAutoCallFocusId('');
-    setAutoCallHiddenIds({});
-    loadSheets(true);
-    loadRecords(pagination.page);
-  };
-
-  const skipAutoCallRow = (row) => {
-    if (!row) return;
-    const idx = visibleRecords.findIndex((r) => r._id === row._id);
-    const nextRow = visibleRecords[idx + 1] || visibleRecords[0];
-    if (nextRow && nextRow._id !== row._id) {
-      setAutoCallFocusId(nextRow._id);
-    } else {
-      showToast('This is the only remaining record.', 'info');
-    }
-  };
-
-  // Handles ANY status event (including re-selecting the EXACT same status!)
-  const handleStatusEvent = async (row, nextStatus, fromAutoCallPanel = false) => {
-    if (!row || autoCallBusy) return;
-    if (nextStatus === 'Prospect') {
-      if (autoCallActive) setAutoCallBusy(true);
-      try {
-        const updated = await handleConvertToProspect(row);
-        if (updated && autoCallActive) {
-          const remaining = visibleRecords.filter((r) => r._id !== row._id);
-          setAutoCallHiddenIds((prev) => ({ ...prev, [row._id]: true }));
-          if (remaining.length > 0) {
-            setAutoCallFocusId(remaining[0]._id);
-          } else {
-            showToast('Auto Call completed! All records handled.', 'success');
-            setAutoCallActive(false);
-            setAutoCallFocusId('');
-            setAutoCallHiddenIds({});
-            loadSheets(true);
-            loadRecords(pagination.page);
-          }
-        }
-      } finally {
-        if (autoCallActive) setAutoCallBusy(false);
-      }
-      return;
-    }
-
-    if (autoCallActive) setAutoCallBusy(true);
-    try {
-      const remarkToSend = remarkDrafts[row._id] ?? row.remark ?? '';
-      const updated = await persistRowUpdate(
-        row,
-        {
-          callStatus: nextStatus,
-          remark: remarkToSend,
-          incrementCall: true,
-        },
-        !autoCallActive && fromAutoCallPanel
-      );
-      if (updated) {
-        lastSavedRemarks.current[row._id] = updated.remark || '';
-        setStatusCounts((prev) => {
-          const next = { ...prev };
-          const oldSt = row.callStatus || 'Not Called';
-          const newSt = updated.callStatus || 'Not Called';
-          if (oldSt !== newSt) {
-            next[oldSt] = Math.max(0, (next[oldSt] || 0) - 1);
-            next[newSt] = (next[newSt] || 0) + 1;
-          }
-          return next;
-        });
-        if (autoCallActive) {
-          const remaining = visibleRecords.filter((r) => r._id !== row._id);
-          setAutoCallHiddenIds((prev) => ({ ...prev, [row._id]: true }));
-          if (remaining.length > 0) {
-            const idx = visibleRecords.findIndex((r) => r._id === row._id);
-            const nextPick = visibleRecords[idx + 1] || remaining[0];
-            setAutoCallFocusId(nextPick._id);
-          } else {
-            showToast('Auto Call completed! All records handled.', 'success');
-            setAutoCallActive(false);
-            setAutoCallFocusId('');
-            setAutoCallHiddenIds({});
-            loadSheets(true);
-            loadRecords(pagination.page);
-          }
-        }
-      }
-    } finally {
-      if (autoCallActive) setAutoCallBusy(false);
-    }
-  };
-
-  // Core silent auto-save helper (no intrusive toast on every keystroke!)
   const persistRowUpdate = useCallback(async (row, patch, showMsg = false) => {
     setSaveState((prev) => ({ ...prev, [row._id]: 'saving' }));
     try {
@@ -455,13 +360,10 @@ export default function CallingPage() {
     }
   }, [loadSheets, showToast]);
 
-  // Debounced auto-save when typing remark (Google Sheet style — ZERO Save button needed!)
   const handleRemarkType = (row, value) => {
     setRemarkDrafts((prev) => ({ ...prev, [row._id]: value }));
     setSaveState((prev) => ({ ...prev, [row._id]: 'saving' }));
-    if (debounceTimers.current[row._id]) {
-      clearTimeout(debounceTimers.current[row._id]);
-    }
+    if (debounceTimers.current[row._id]) clearTimeout(debounceTimers.current[row._id]);
     debounceTimers.current[row._id] = setTimeout(() => {
       if (value !== lastSavedRemarks.current[row._id]) {
         persistRowUpdate(row, { remark: value }, false);
@@ -472,9 +374,7 @@ export default function CallingPage() {
   };
 
   const handleRemarkFlush = (row) => {
-    if (debounceTimers.current[row._id]) {
-      clearTimeout(debounceTimers.current[row._id]);
-    }
+    if (debounceTimers.current[row._id]) clearTimeout(debounceTimers.current[row._id]);
     const val = remarkDrafts[row._id] ?? '';
     if (val !== lastSavedRemarks.current[row._id]) {
       persistRowUpdate(row, { remark: val }, false);
@@ -498,6 +398,116 @@ export default function CallingPage() {
       setSaveState((prev) => ({ ...prev, [row._id]: 'error' }));
       showToast(err.message, 'error');
       return null;
+    }
+  };
+
+  const startAutoCall = () => {
+    const freshCfg = loadCallingSettings();
+    setCallingCfg(freshCfg);
+    const eligible = records.filter((r) => freshCfg.includedStatuses.includes(r.callStatus || 'Not Called'));
+    if (eligible.length === 0) {
+      showToast('No records match your Auto Call status settings. Check Calling Settings.', 'info');
+      return;
+    }
+    const firstUncalled = eligible.find((r) => (r.callStatus || 'Not Called') === 'Not Called');
+    const ordered = firstUncalled
+      ? [firstUncalled, ...eligible.filter((r) => r._id !== firstUncalled._id)]
+      : eligible;
+
+    setAutoCallQueueIds(ordered.map((r) => r._id));
+    setAutoCallCompletedIds({});
+    setAutoCallSkippedCount(records.length - eligible.length);
+    setAutoCallFocusId(ordered[0]._id);
+    setAutoCallActive(true);
+
+    setTimeout(() => {
+      try { focusCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {}
+    }, 60);
+
+    // Immediately trigger dialer for the first contact if auto-dial is enabled
+    if (freshCfg.autoDialOnAdvance && cleanDialNumber(ordered[0].phone)) {
+      triggerDialer(ordered[0].phone);
+    }
+  };
+
+  const stopAutoCall = () => {
+    setAutoCallActive(false);
+    setAutoCallQueueIds([]);
+    setAutoCallCompletedIds({});
+    setAutoCallFocusId('');
+    loadSheets(true);
+    loadRecords(pagination.page);
+  };
+
+  const skipAutoCallRow = (row) => {
+    if (!row) return;
+    const idx = autoCallQueue.findIndex((r) => r._id === row._id);
+    const nextRow = autoCallQueue[idx + 1] || autoCallQueue[0];
+    if (!nextRow || nextRow._id === row._id) {
+      showToast('Only 1 record left in Auto Call queue.', 'info');
+      return;
+    }
+    setAutoCallFocusId(nextRow._id);
+    if (callingCfg.autoDialOnAdvance && cleanDialNumber(nextRow.phone)) {
+      triggerDialer(nextRow.phone);
+    }
+  };
+
+  // Handles ANY status event — INCLUDING re-selecting the EXACT same status!
+  const handleStatusEvent = async (row, nextStatus, fromAutoCallPanel = false) => {
+    if (!row || autoCallBusy) return;
+
+    // Pick next contact BEFORE async save so auto-dial works smoothly with user gesture
+    const remainingQueue = autoCallActive ? autoCallQueue.filter((r) => r._id !== row._id) : [];
+    const nextAutoRow = remainingQueue[0] || null;
+
+    if (autoCallActive) setAutoCallBusy(true);
+    try {
+      let updated = null;
+      if (nextStatus === 'Prospect') {
+        updated = await handleConvertToProspect(row);
+      } else {
+        const remarkToSend = remarkDrafts[row._id] ?? row.remark ?? '';
+        updated = await persistRowUpdate(
+          row,
+          { callStatus: nextStatus, remark: remarkToSend, incrementCall: true },
+          !autoCallActive && fromAutoCallPanel
+        );
+      }
+
+      if (updated) {
+        lastSavedRemarks.current[row._id] = updated.remark || '';
+        setStatusCounts((prev) => {
+          const next = { ...prev };
+          const oldSt = row.callStatus || 'Not Called';
+          const newSt = updated.callStatus || 'Not Called';
+          if (oldSt !== newSt) {
+            next[oldSt] = Math.max(0, (next[oldSt] || 0) - 1);
+            next[newSt] = (next[newSt] || 0) + 1;
+          }
+          return next;
+        });
+
+        if (autoCallActive) {
+          setAutoCallCompletedIds((prev) => ({ ...prev, [row._id]: true }));
+          if (nextAutoRow) {
+            setAutoCallFocusId(nextAutoRow._id);
+            if (callingCfg.autoDialOnAdvance && cleanDialNumber(nextAutoRow.phone)) {
+              triggerDialer(nextAutoRow.phone);
+            }
+          } else {
+            showToast('Auto Call queue completed!', 'success');
+            setAutoCallActive(false);
+            setAutoCallQueueIds([]);
+            setAutoCallCompletedIds({});
+            setAutoCallFocusId('');
+            loadSheets(true);
+            loadRecords(pagination.page);
+          }
+        }
+      }
+    } finally {
+      if (autoCallActive) setAutoCallBusy(false);
     }
   };
 
@@ -604,58 +614,6 @@ export default function CallingPage() {
     }
   };
 
-  // Power Dialer Launcher
-  const openPowerDialer = async () => {
-    if (!selectedSheetId) return;
-    try {
-      const res = await callingApi.listRecords({ sheetId: selectedSheetId, status: 'Not Called', limit: 150 });
-      const queue = res.data.items || [];
-      if (queue.length === 0) {
-        showToast('No "Not Called" rows left — all contacts worked!', 'info');
-        return;
-      }
-      setDialerQueue(queue);
-      setDialerIndex(0);
-      setDialerRemark(queue[0].remark || '');
-      setDialerOpen(true);
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  };
-
-  const currentDialerRow = dialerQueue[dialerIndex] || null;
-
-  const advanceDialer = (nextIdx) => {
-    if (nextIdx >= dialerQueue.length) {
-      showToast('Queue completed! Great calling session.', 'success');
-      setDialerOpen(false);
-      loadSheets(true);
-      loadRecords(1);
-      return;
-    }
-    setDialerIndex(nextIdx);
-    setDialerRemark(dialerQueue[nextIdx]?.remark || '');
-  };
-
-  const handleDialerOutcome = async (status) => {
-    if (!currentDialerRow || dialerBusy) return;
-    setDialerBusy(true);
-    try {
-      if (status === 'Prospect') {
-        await handleConvertToProspect(currentDialerRow, dialerRemark);
-      } else {
-        await persistRowUpdate(currentDialerRow, {
-          callStatus: status,
-          remark: dialerRemark,
-          incrementCall: true,
-        }, false);
-      }
-      advanceDialer(dialerIndex + 1);
-    } finally {
-      setDialerBusy(false);
-    }
-  };
-
   const chipList = [
     { key: 'All', label: `All (${statusCounts.All || 0})` },
     { key: 'Not Called', label: `Uncalled (${statusCounts['Not Called'] || 0})` },
@@ -676,41 +634,47 @@ export default function CallingPage() {
     return null;
   };
 
+  const doneInSession = Object.keys(autoCallCompletedIds).length;
+  const totalInSession = autoCallQueueIds.length;
+
   return (
     <div className="calling-page">
-      <div className="module-header">
+      <div className="calling-header">
         <div>
           <h1>Calling Workspace</h1>
-          <p>Zero-button auto-save, spreadsheet table view, smart fuzzy Google Sheet sync &amp; Power Dialer.</p>
+          <p>Auto-save, smart fuzzy Google Sheet sync &amp; Auto Call with custom status rules.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="calling-header-actions">
           {activeSheet && records.length > 0 && (
             <button
               type="button"
-              className={`btn calling-btn-autocall ${autoCallActive ? 'active' : ''}`}
+              className={`btn btn-sm calling-btn-autocall ${autoCallActive ? 'active' : ''}`}
               onClick={autoCallActive ? stopAutoCall : startAutoCall}
             >
               {autoCallActive ? (
                 <>
-                  <Square size={14} /> Stop Auto Call
+                  <Square size={13} /> Stop
                 </>
               ) : (
                 <>
-                  <Play size={14} /> Auto Call ({visibleRecords.length})
+                  <Play size={13} /> Auto Call ({eligibleRows.length})
                 </>
               )}
             </button>
           )}
-          {activeSheet && !autoCallActive && (statusCounts['Not Called'] || 0) > 0 && (
-            <button type="button" className="btn btn-secondary" onClick={openPowerDialer}>
-              <Headphones size={15} /> Power Dialer
-            </button>
-          )}
-          <button type="button" className="btn btn-primary" onClick={() => setGoogleOpen(true)}>
-            <Sheet size={15} /> Connect Sheet
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            title="Auto Call Settings"
+            onClick={() => { setDraftCfg(callingCfg); setSettingsOpen(true); }}
+          >
+            <Settings size={14} /> Rules
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => setImportOpen(true)}>
-            <Upload size={15} /> Import
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoogleOpen(true)}>
+            <Sheet size={14} /> Sheet
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setImportOpen(true)}>
+            <Upload size={14} /> Import
           </button>
         </div>
       </div>
@@ -740,40 +704,162 @@ export default function CallingPage() {
         </div>
       )}
 
-      <div className="card">
-        <div className="module-toolbar">
+      {/* FOCUSED AUTO CALL CARD — ZERO HORIZONTAL OVERFLOW ON MOBILE */}
+      {autoCallActive && currentAutoRow && (
+        <div ref={focusCardRef} className="auto-call-focus-card">
+          <div className="auto-call-focus-head">
+            <div className="auto-call-focus-top">
+              <span className="auto-call-badge">
+                <Play size={12} /> AUTO CALL • {doneInSession + 1} / {totalInSession}
+                {autoCallSkippedCount > 0 ? ` (${autoCallSkippedCount} skipped)` : ''}
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="btn btn-secondary btn-sm" style={{ padding: '4px 8px', fontSize: 11.5 }} onClick={() => skipAutoCallRow(currentAutoRow)}>
+                  <SkipForward size={12} /> Skip
+                </button>
+                <button type="button" className="btn btn-danger btn-sm" style={{ padding: '4px 8px', fontSize: 11.5 }} onClick={stopAutoCall}>
+                  <Square size={12} /> Exit
+                </button>
+              </div>
+            </div>
+            <h2 className="auto-call-name">
+              #{currentAutoRow.sheetRowNumber} {currentAutoRow.name || 'Unnamed Contact'}
+            </h2>
+            <div className="auto-call-phone">{currentAutoRow.phone || 'No Phone Number'}</div>
+            {[currentAutoRow.location, currentAutoRow.requirement, currentAutoRow.budget].filter(Boolean).length > 0 && (
+              <div className="auto-call-meta">
+                {[currentAutoRow.location, currentAutoRow.requirement, currentAutoRow.budget].filter(Boolean).join(' • ')}
+              </div>
+            )}
+          </div>
+
+          <div className="auto-call-focus-body">
+            <div className="auto-call-dial-grid">
+              <a
+                href={`tel:${cleanDialNumber(currentAutoRow.phone)}`}
+                className="auto-call-big-btn call"
+                onClick={() => persistRowUpdate(currentAutoRow, { incrementCall: true }, false)}
+              >
+                <Phone size={16} /> Call Now
+              </a>
+              <a
+                href={whatsappUrl(currentAutoRow.phone, currentAutoRow.name)}
+                target="_blank"
+                rel="noreferrer"
+                className="auto-call-big-btn wa"
+              >
+                <MessageCircle size={16} /> WhatsApp
+              </a>
+            </div>
+
+            <div className="auto-call-chips-wrap">
+              {QUICK_REMARKS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  className="calling-chip-sm"
+                  onClick={() => {
+                    const cur = remarkDrafts[currentAutoRow._id] ?? '';
+                    handleRemarkType(currentAutoRow, cur ? `${cur}, ${chip}` : chip);
+                  }}
+                >
+                  + {chip}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                className="input"
+                style={{ height: 38, fontSize: 13 }}
+                value={remarkDrafts[currentAutoRow._id] ?? ''}
+                onChange={(e) => handleRemarkType(currentAutoRow, e.target.value)}
+                onBlur={() => handleRemarkFlush(currentAutoRow)}
+                placeholder="Type remark (auto-saves to Sheet)..."
+              />
+              {renderSyncHint(currentAutoRow)}
+            </div>
+
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              Tap status to save, hide &amp; call next (same status allowed)
+            </div>
+            <div className="auto-call-status-grid">
+              {CALL_STATUSES.map((st) => {
+                const isCur = (currentAutoRow.callStatus || 'Not Called') === st;
+                const extra = st === 'Interested' ? 'green' : st === 'Not Interested' ? 'red' : st === 'Prospect' ? 'blue' : '';
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    disabled={autoCallBusy}
+                    className={`auto-call-status-btn ${extra} ${isCur ? 'current' : ''}`}
+                    onClick={() => handleStatusEvent(currentAutoRow, st, true)}
+                  >
+                    {isCur ? `✓ ${st}` : st}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="auto-call-footer">
+              <label className="auto-call-toggle-pill">
+                <input
+                  type="checkbox"
+                  checked={Boolean(callingCfg.autoDialOnAdvance)}
+                  onChange={(e) => {
+                    const updated = saveCallingSettings({ ...callingCfg, autoDialOnAdvance: e.target.checked });
+                    setCallingCfg(updated);
+                  }}
+                />
+                Auto-dial next contact
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ padding: '4px 8px', fontSize: 11 }}
+                onClick={() => { setDraftCfg(callingCfg); setSettingsOpen(true); }}
+              >
+                <Settings size={12} /> Status Rules
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Flat Borderless List / Table */}
+      <div className={`calling-surface ${autoCallActive ? 'auto-call-blur-bg' : ''}`}>
+        <div className="calling-toolbar">
           <input
-            className="input toolbar-search"
+            className="input calling-toolbar-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, phone, location, remark..."
           />
           <div className="calling-view-toggle" role="group" aria-label="View mode">
             <button type="button" className={viewMode === 'table' ? 'active' : ''} onClick={() => changeViewMode('table')}>
-              <Table2 size={14} /> Table
+              <Table2 size={13} /> Table
             </button>
             <button type="button" className={viewMode === 'cards' ? 'active' : ''} onClick={() => changeViewMode('cards')}>
-              <LayoutGrid size={14} /> Cards
+              <LayoutGrid size={13} /> Cards
             </button>
           </div>
           {activeSheet?.webAppUrl && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleSyncNow} disabled={syncing}>
-              <RefreshCw size={14} /> {syncing ? 'Syncing...' : 'Sync Sheet'}
+              <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Sync'}
             </button>
           )}
           {errorCount > 0 && activeSheet?.webAppUrl && (
             <button type="button" className="btn btn-danger btn-sm" onClick={handleRetryFailed} disabled={retrying}>
-              <RotateCcw size={13} /> Retry Failed ({errorCount})
+              <RotateCcw size={13} /> Retry ({errorCount})
             </button>
           )}
           {activeSheet && (
             <button type="button" className="icon-action-btn danger" onClick={handleDeleteSheet} title="Remove sheet from CRM">
-              <Trash2 size={15} />
+              <Trash2 size={14} />
             </button>
           )}
         </div>
 
-        {/* One-tap Filter Chips */}
         {activeSheet && (
           <div className="calling-filter-chips">
             {chipList.map((c) => (
@@ -789,195 +875,115 @@ export default function CallingPage() {
           </div>
         )}
 
-        {autoCallActive && currentAutoRow && (
-          <div className="auto-call-banner" style={{ margin: '8px 12px 0' }}>
-            <div className="auto-call-banner-info">
-              <strong>
-                <Play size={14} /> Auto Call Active • {Object.keys(autoCallHiddenIds).length + 1} / {records.length}
-              </strong>
-              <small>
-                Now calling: {currentAutoRow.name || 'Unnamed'} ({currentAutoRow.phone || 'No Phone'}) • Select any status (even same) to save, hide &amp; open next
-              </small>
-            </div>
-            <div className="auto-call-banner-actions">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => skipAutoCallRow(currentAutoRow)}>
-                <SkipForward size={13} /> Skip
-              </button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={stopAutoCall}>
-                <Square size={13} /> Exit
-              </button>
-            </div>
-          </div>
-        )}
-
         {!activeSheet ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', background: '#fff', borderRadius: 10 }}>
             <p style={{ margin: '0 0 12px' }}>No calling sheet connected yet. Connect a Google Sheet or import Excel/CSV.</p>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setGoogleOpen(true)}>
               <Sheet size={14} /> Connect Google Sheet
             </button>
           </div>
         ) : loading ? (
-          <div style={{ padding: 24, color: 'var(--text-muted)' }}>Loading rows...</div>
+          <div style={{ padding: 20, color: 'var(--text-muted)' }}>Loading rows...</div>
         ) : records.length === 0 ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>No matching rows found.</div>
+          <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)' }}>No matching rows found.</div>
         ) : viewMode === 'table' ? (
           <div className="calling-table-wrap">
             <table className="calling-sheet-table">
               <thead>
                 <tr>
-                  <th style={{ width: 48 }}>#</th>
+                  <th style={{ width: 46 }}>#</th>
                   <th>Name</th>
                   <th>Phone</th>
                   <th>Location / Req</th>
-                  <th style={{ minWidth: 220 }}>Remark (Auto-Saves)</th>
+                  <th style={{ minWidth: 210 }}>Remark (Auto-Saves)</th>
                   <th style={{ width: 175 }}>Call Status</th>
-                  <th style={{ width: 82 }}>Dial</th>
-                  <th style={{ width: 112 }}>Action</th>
+                  <th style={{ width: 78 }}>Dial</th>
+                  <th style={{ width: 108 }}>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleRecords.map((row) => {
+                {records.map((row) => {
                   const dial = cleanDialNumber(row.phone);
                   const stDot = saveState[row._id] || row.sheetSyncStatus || 'local';
-                  const isActiveRow = autoCallActive && currentAutoRow?._id === row._id;
-                  const isBlurredRow = autoCallActive && !isActiveRow;
-                  const rowCls = [
-                    row.isProspect ? 'is-prospect' : '',
-                    isActiveRow ? 'auto-call-active' : '',
-                    isBlurredRow ? 'auto-call-blurred' : '',
-                  ].filter(Boolean).join(' ');
                   return (
-                    <React.Fragment key={row._id}>
-                      <tr
-                        ref={isActiveRow ? activeRowRef : null}
-                        className={rowCls}
-                      >
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                            <span className={`calling-sync-dot ${stDot}`} title={`Sync: ${stDot}`} />
-                            <strong>{row.sheetRowNumber}</strong>
-                          </div>
-                        </td>
-                        <td style={{ fontWeight: 700, maxWidth: 210, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {row.name || 'Unnamed'}
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{row.phone || '—'}</td>
-                        <td style={{ maxWidth: 190, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {[row.location, row.requirement, row.budget].filter(Boolean).join(' • ') || '—'}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <input
-                              className="sheet-cell-input"
-                              value={remarkDrafts[row._id] ?? ''}
-                              onChange={(e) => handleRemarkType(row, e.target.value)}
-                              onBlur={() => handleRemarkFlush(row)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  handleRemarkFlush(row);
-                                  e.target.blur();
-                                }
-                              }}
-                              placeholder="Type remark (auto-saves)..."
-                            />
-                            {renderSyncHint(row)}
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <select
-                              className="sheet-cell-select"
-                              value={row.callStatus || 'Not Called'}
-                              disabled={autoCallBusy && isActiveRow}
-                              onChange={(e) => handleStatusEvent(row, e.target.value, false)}
-                            >
-                              {CALL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
-                            </select>
-                            <button
-                              type="button"
-                              className="relog-status-btn"
-                              title={`Re-log "${row.callStatus || 'Not Called'}" again`}
-                              disabled={autoCallBusy && isActiveRow}
-                              onClick={() => handleStatusEvent(row, row.callStatus || 'Not Called', true)}
-                            >
-                              <Check size={12} />
-                            </button>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="calling-dial-actions">
-                            {dial && (
-                              <a href={`tel:${dial}`} className="call-icon-btn" title="Call" onClick={() => persistRowUpdate(row, { incrementCall: true }, false)}>
-                                <Phone size={13} />
-                              </a>
-                            )}
-                            {dial && (
-                              <a href={whatsappUrl(row.phone, row.name)} target="_blank" rel="noreferrer" className="wa-icon-btn" title="WhatsApp">
-                                <MessageCircle size={13} />
-                              </a>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          {row.isProspect && row.prospectRef ? (
-                            <Link href={`/prospects/${row.prospectRef}`} className="btn btn-success btn-sm" style={{ padding: '4px 8px', fontSize: 11.5 }}>
-                              {row.prospectId} →
-                            </Link>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              style={{ padding: '4px 8px', fontSize: 11.5 }}
-                              onClick={() => (autoCallActive ? handleStatusEvent(row, 'Prospect', true) : handleConvertToProspect(row))}
-                            >
-                              <UserPlus size={12} /> Prospect
-                            </button>
+                    <tr key={row._id} className={row.isProspect ? 'is-prospect' : ''}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <span className={`calling-sync-dot ${stDot}`} title={`Sync: ${stDot}`} />
+                          <strong>{row.sheetRowNumber}</strong>
+                        </div>
+                      </td>
+                      <td style={{ fontWeight: 700, maxWidth: 200, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {row.name || 'Unnamed'}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{row.phone || '—'}</td>
+                      <td style={{ maxWidth: 185, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {[row.location, row.requirement, row.budget].filter(Boolean).join(' • ') || '—'}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <input
+                            className="sheet-cell-input"
+                            value={remarkDrafts[row._id] ?? ''}
+                            onChange={(e) => handleRemarkType(row, e.target.value)}
+                            onBlur={() => handleRemarkFlush(row)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleRemarkFlush(row);
+                                e.target.blur();
+                              }
+                            }}
+                            placeholder="Type remark (auto-saves)..."
+                          />
+                          {renderSyncHint(row)}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <select
+                            className="sheet-cell-select"
+                            value={row.callStatus || 'Not Called'}
+                            onChange={(e) => handleStatusEvent(row, e.target.value, false)}
+                          >
+                            {CALL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+                          </select>
+                          <button
+                            type="button"
+                            className="relog-status-btn"
+                            title={`Re-log "${row.callStatus || 'Not Called'}" again`}
+                            onClick={() => handleStatusEvent(row, row.callStatus || 'Not Called', true)}
+                          >
+                            <Check size={12} />
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="calling-dial-actions">
+                          {dial && (
+                            <a href={`tel:${dial}`} className="call-icon-btn" title="Call" onClick={() => persistRowUpdate(row, { incrementCall: true }, false)}>
+                              <Phone size={13} />
+                            </a>
                           )}
-                        </td>
-                      </tr>
-                      {isActiveRow && (
-                        <tr key={`${row._id}-panel`} className="auto-call-active">
-                          <td colSpan={8} style={{ padding: 0 }}>
-                            <div className="auto-call-focus-panel">
-                              <div className="auto-call-status-strip">
-                                {QUICK_REMARKS.map((chip) => (
-                                  <button
-                                    key={chip}
-                                    type="button"
-                                    className="calling-chip-sm"
-                                    onClick={() => {
-                                      const cur = remarkDrafts[row._id] ?? '';
-                                      handleRemarkType(row, cur ? `${cur}, ${chip}` : chip);
-                                    }}
-                                  >
-                                    + {chip}
-                                  </button>
-                                ))}
-                              </div>
-                              <div className="auto-call-status-strip">
-                                {CALL_STATUSES.map((st) => {
-                                  const isCur = (row.callStatus || 'Not Called') === st;
-                                  const extra = st === 'Interested' ? 'green' : st === 'Not Interested' ? 'red' : st === 'Prospect' ? 'blue' : '';
-                                  return (
-                                    <button
-                                      key={st}
-                                      type="button"
-                                      disabled={autoCallBusy}
-                                      className={`auto-call-status-btn ${extra} ${isCur ? 'current' : ''}`}
-                                      onClick={() => handleStatusEvent(row, st, true)}
-                                    >
-                                      {isCur ? `✓ ${st}` : st}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
+                          {dial && (
+                            <a href={whatsappUrl(row.phone, row.name)} target="_blank" rel="noreferrer" className="wa-icon-btn" title="WhatsApp">
+                              <MessageCircle size={13} />
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {row.isProspect && row.prospectRef ? (
+                          <Link href={`/prospects/${row.prospectRef}`} className="btn btn-success btn-sm" style={{ padding: '4px 8px', fontSize: 11.5 }}>
+                            {row.prospectId} →
+                          </Link>
+                        ) : (
+                          <button type="button" className="btn btn-primary btn-sm" style={{ padding: '4px 8px', fontSize: 11.5 }} onClick={() => handleConvertToProspect(row)}>
+                            <UserPlus size={12} /> Prospect
+                          </button>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
               </tbody>
@@ -985,23 +991,11 @@ export default function CallingPage() {
           </div>
         ) : (
           <div className="calling-list">
-            {visibleRecords.map((row) => {
+            {records.map((row) => {
               const dial = cleanDialNumber(row.phone);
               const stDot = saveState[row._id] || row.sheetSyncStatus || 'local';
-              const isActiveRow = autoCallActive && currentAutoRow?._id === row._id;
-              const isBlurredRow = autoCallActive && !isActiveRow;
-              const rowCls = [
-                'calling-row',
-                row.isProspect ? 'is-prospect' : '',
-                isActiveRow ? 'auto-call-active' : '',
-                isBlurredRow ? 'auto-call-blurred' : '',
-              ].filter(Boolean).join(' ');
               return (
-                <div
-                  key={row._id}
-                  ref={isActiveRow ? activeRowRef : null}
-                  className={rowCls}
-                >
+                <div key={row._id} className={`calling-row ${row.isProspect ? 'is-prospect' : ''}`}>
                   <div>
                     <div className="calling-info-head">
                       <div className="calling-title-group">
@@ -1044,7 +1038,6 @@ export default function CallingPage() {
                         className="select"
                         style={{ height: 34, fontSize: 12.5, padding: '4px 8px', flex: 1 }}
                         value={row.callStatus || 'Not Called'}
-                        disabled={autoCallBusy && isActiveRow}
                         onChange={(e) => handleStatusEvent(row, e.target.value, false)}
                       >
                         {CALL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
@@ -1054,7 +1047,6 @@ export default function CallingPage() {
                         className="relog-status-btn"
                         style={{ height: 34, width: 32 }}
                         title={`Re-log "${row.callStatus || 'Not Called'}" again`}
-                        disabled={autoCallBusy && isActiveRow}
                         onClick={() => handleStatusEvent(row, row.callStatus || 'Not Called', true)}
                       >
                         <Check size={14} />
@@ -1065,53 +1057,11 @@ export default function CallingPage() {
                         {row.prospectId} →
                       </Link>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        style={{ height: 34 }}
-                        onClick={() => (autoCallActive ? handleStatusEvent(row, 'Prospect', true) : handleConvertToProspect(row))}
-                      >
+                      <button type="button" className="btn btn-primary btn-sm" style={{ height: 34 }} onClick={() => handleConvertToProspect(row)}>
                         <UserPlus size={13} /> Prospect
                       </button>
                     )}
                   </div>
-
-                  {isActiveRow && (
-                    <div className="auto-call-focus-panel" style={{ borderRadius: 8 }}>
-                      <div className="auto-call-status-strip">
-                        {QUICK_REMARKS.map((chip) => (
-                          <button
-                            key={chip}
-                            type="button"
-                            className="calling-chip-sm"
-                            onClick={() => {
-                              const cur = remarkDrafts[row._id] ?? '';
-                              handleRemarkType(row, cur ? `${cur}, ${chip}` : chip);
-                            }}
-                          >
-                            + {chip}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="auto-call-status-strip">
-                        {CALL_STATUSES.map((st) => {
-                          const isCur = (row.callStatus || 'Not Called') === st;
-                          const extra = st === 'Interested' ? 'green' : st === 'Not Interested' ? 'red' : st === 'Prospect' ? 'blue' : '';
-                          return (
-                            <button
-                              key={st}
-                              type="button"
-                              disabled={autoCallBusy}
-                              className={`auto-call-status-btn ${extra} ${isCur ? 'current' : ''}`}
-                              onClick={() => handleStatusEvent(row, st, true)}
-                            >
-                              {isCur ? `✓ ${st}` : st}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -1119,7 +1069,7 @@ export default function CallingPage() {
         )}
 
         {activeSheet && pagination.totalPages > 1 && (
-          <div className="pagination-bar">
+          <div className="pagination-bar" style={{ padding: '6px 2px' }}>
             <span>Showing {records.length} of {pagination.total} rows</span>
             <div className="pagination-btns">
               <button type="button" className="btn btn-secondary btn-sm" disabled={pagination.page <= 1} onClick={() => loadRecords(pagination.page - 1)}>Previous</button>
@@ -1129,76 +1079,70 @@ export default function CallingPage() {
         )}
       </div>
 
-      {/* POWER DIALER MODE MODAL */}
-      <Modal
-        open={dialerOpen && Boolean(currentDialerRow)}
-        title={`Power Dialer • ${dialerIndex + 1} of ${dialerQueue.length}`}
-        onClose={() => { setDialerOpen(false); loadSheets(true); loadRecords(1); }}
-      >
-        {currentDialerRow && (
-          <div className="dialer-card">
-            <div className="dialer-hero">
-              <small>Row #{currentDialerRow.sheetRowNumber} • {activeSheet?.name}</small>
-              <h2>{currentDialerRow.name || 'Unnamed Contact'}</h2>
-              <div style={{ fontSize: 15, fontWeight: 700, color: '#e2e8f0' }}>{currentDialerRow.phone || 'No Phone'}</div>
-              <div style={{ fontSize: 12.5, color: '#cbd5e1' }}>
-                {[currentDialerRow.location, currentDialerRow.requirement, currentDialerRow.budget].filter(Boolean).join(' • ') || 'No extra details'}
-              </div>
-            </div>
-
-            <div className="dialer-big-actions">
-              <a
-                href={`tel:${cleanDialNumber(currentDialerRow.phone)}`}
-                className="dialer-big-btn"
-                style={{ background: '#2563eb' }}
-              >
-                <Phone size={18} /> Call Now
-              </a>
-              <a
-                href={whatsappUrl(currentDialerRow.phone, currentDialerRow.name)}
-                target="_blank"
-                rel="noreferrer"
-                className="dialer-big-btn"
-                style={{ background: '#16a34a' }}
-              >
-                <MessageCircle size={18} /> WhatsApp
-              </a>
-            </div>
-
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {QUICK_REMARKS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  className="calling-chip-sm"
-                  onClick={() => setDialerRemark((prev) => (prev ? `${prev}, ${chip}` : chip))}
+      {/* Calling Status Rules Modal (Synced with Settings -> Calling) */}
+      <Modal open={settingsOpen} title="Auto Call Settings (Status Rules)" onClose={() => setSettingsOpen(false)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+            Tick statuses to include in <strong>Auto Call</strong>. Unticked statuses (default: <strong>Not Interested</strong> &amp; <strong>Prospect</strong>) are skipped for manual calling.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))', gap: 8 }}>
+            {ALL_CALL_STATUSES.map((st) => {
+              const checked = draftCfg.includedStatuses.includes(st);
+              return (
+                <label
+                  key={st}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: checked ? '1px solid #2563eb' : '1px solid #dbe4f0',
+                    background: checked ? '#eff6ff' : '#fff',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
                 >
-                  + {chip}
-                </button>
-              ))}
-            </div>
-
-            <input
-              className="input"
-              value={dialerRemark}
-              onChange={(e) => setDialerRemark(e.target.value)}
-              placeholder="Call remark / client response..."
-            />
-
-            <div className="dialer-outcomes">
-              <button type="button" className="dialer-outcome-btn" disabled={dialerBusy} onClick={() => handleDialerOutcome('No Response')}>RNR / No Response</button>
-              <button type="button" className="dialer-outcome-btn" disabled={dialerBusy} onClick={() => handleDialerOutcome('Busy')}>Busy</button>
-              <button type="button" className="dialer-outcome-btn" disabled={dialerBusy} onClick={() => handleDialerOutcome('Switch Off')}>Switch Off</button>
-              <button type="button" className="dialer-outcome-btn" disabled={dialerBusy} onClick={() => handleDialerOutcome('Call Back')}>Call Back</button>
-              <button type="button" className="dialer-outcome-btn red" disabled={dialerBusy} onClick={() => handleDialerOutcome('Not Interested')}>Not Interested</button>
-              <button type="button" className="dialer-outcome-btn green" disabled={dialerBusy} onClick={() => handleDialerOutcome('Interested')}>Interested</button>
-              <button type="button" className="dialer-outcome-btn blue" style={{ gridColumn: '1 / -1' }} disabled={dialerBusy} onClick={() => handleDialerOutcome('Prospect')}>
-                <UserPlus size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                Mark Prospect &amp; Next →
-              </button>
-            </div>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? Array.from(new Set([...draftCfg.includedStatuses, st]))
+                        : draftCfg.includedStatuses.filter((item) => item !== st);
+                      setDraftCfg({ ...draftCfg, includedStatuses: next });
+                    }}
+                  />
+                  {st}
+                </label>
+              );
+            })}
           </div>
-        )}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={Boolean(draftCfg.autoDialOnAdvance)}
+              onChange={(e) => setDraftCfg({ ...draftCfg, autoDialOnAdvance: e.target.checked })}
+            />
+            Auto-open phone dialer when moving to next contact
+          </label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setSettingsOpen(false)}>Cancel</button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                const saved = saveCallingSettings(draftCfg);
+                setCallingCfg(saved);
+                setSettingsOpen(false);
+                showToast('Calling rules saved!', 'success');
+              }}
+            >
+              Save Rules
+            </button>
+          </div>
+        </div>
       </Modal>
 
       {/* Connect Google Sheet Modal */}
